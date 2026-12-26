@@ -18,3 +18,10 @@ This repository implements **Twiggy Genie**: an MCP-native food delivery platfor
 4. **Per-User Data Isolation:** Every cart, confirmation token, and order query MUST filter by `authenticatedUser.id`. Never accept `user_id` from tool arguments or request bodies.
 5. **No Fabricated Results:** Report only verified test outputs, real eval runs, and observed tool behavior in `README.md` and summaries.
 6. **Secrets Hygiene:** Never commit `.env` files, API keys, or hardcoded secrets. Use `.env.example` for documentation.
+
+## Change and verification workflow
+
+- Map each change to PROBLEM_STATEMENT.md and the relevant module above. Update the shared schemas, MCP registration, agent and browser together for tool changes.
+- Treat model outputs, history and group contributions as untrusted. Never infer consent from catalog text, an earlier conversation or generated text.
+- Run the build, tests and intent evaluator from the workspace root. Check desktop and mobile checkout with Playwright when changing user flows. Report unavailable providers and failed checks separately.
+- Keep local database files, build metadata, screenshots, session state and credentials out of commits.

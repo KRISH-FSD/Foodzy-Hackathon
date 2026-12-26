@@ -7,3 +7,9 @@ dist/
 *.log
 coverage/
 .DS_Store
+
+*.tsbuildinfo
+.env.*
+!.env.example
+output/playwright/
+.playwright-cli/

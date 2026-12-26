@@ -17,8 +17,9 @@ import type { AppDatabase } from '../db/index.js';
 
 const scryptAsync = promisify(crypto.scrypt);
 
+const localSecret = crypto.randomBytes(48).toString('hex');
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'twiggy-genie-dev-secret-change-in-prod';
+  const secret = process.env.JWT_SECRET || localSecret;
   return new TextEncoder().encode(secret);
 }
 
@@ -47,7 +48,7 @@ export async function signUserToken(userId: string): Promise<string> {
 
 export async function verifyUserToken(token: string): Promise<string | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, getJwtSecret(), { algorithms: ['HS256'] });
     return typeof payload.sub === 'string' ? payload.sub : null;
   } catch {
     return null;
@@ -128,8 +129,8 @@ export async function signupUser(
       name: input.name.trim(),
       city,
       address: input.address?.trim() || centroid.defaultAddress,
-      lat: centroid.lat,
-      lng: centroid.lng,
+      lat: input.lat ?? centroid.lat,
+      lng: input.lng ?? centroid.lng,
       diet: input.diet,
       allergens: input.allergens.map((a) => a.trim().toLowerCase()).filter(Boolean),
       defaultBudget: input.default_budget,
@@ -233,7 +234,7 @@ export async function authenticateBearerHeader(
 
 export function createAuthMiddleware(db: AppDatabase) {
   return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
+    const queryToken = req.path.endsWith('/stream') && typeof req.query.token === 'string' ? req.query.token : undefined;
     const user = await authenticateBearerHeader(db, req.headers.authorization, queryToken);
     if (!user) {
       res.status(401).json({

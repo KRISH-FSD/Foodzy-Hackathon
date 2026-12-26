@@ -1,6 +1,9 @@
+import dotenv from 'dotenv';
+dotenv.config({ path: '../../.env' });
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   transpilePackages: ['@twiggy/shared'],
   async rewrites() {
     const backend = process.env.BACKEND_URL || 'http://localhost:4000';

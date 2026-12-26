@@ -1,27 +1,32 @@
 import { z } from 'zod';
-import { DIETS, ORDER_STATUSES } from './constants.js';
+import { ALLERGENS, CITIES, normalizeCity, DIETS, ORDER_STATUSES } from './constants.js';
 
 export const DietEnum = z.enum(DIETS);
 export const OrderStatusEnum = z.enum(ORDER_STATUSES);
 
+const City = z.string().transform(normalizeCity).pipe(z.enum(CITIES));
+const Allergens = z.array(z.string().trim().toLowerCase().pipe(z.enum(ALLERGENS))).max(7);
+const lat = z.number().min(-90).max(90).optional();
+const lng = z.number().min(-180).max(180).optional();
+
 export const EvalTokenInputSchema = z.object({
   diet: DietEnum.default('veg'),
-  allergens: z.array(z.string()).default([]),
-  city: z.string().min(1).default('Bengaluru'),
+  allergens: Allergens.default([]),
+  city: City.default('Bengaluru'),
   budget: z.number().int().positive().optional().default(500),
   address: z.string().optional(),
-  lat: z.number().optional(),
-  lng: z.number().optional(),
+  lat, lng,
 });
 
 export const SignupInputSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
-  name: z.string().min(1).max(80),
-  city: z.string().min(1).default('Bengaluru'),
-  address: z.string().min(3).optional(),
+  name: z.string().trim().min(1).max(80),
+  city: City.default('Bengaluru'),
+  address: z.string().trim().min(3).max(300).optional(),
+  lat, lng,
   diet: DietEnum.default('veg'),
-  allergens: z.array(z.string()).default([]),
+  allergens: Allergens.default([]),
   default_budget: z.number().int().positive().default(500),
 });
 
@@ -31,13 +36,13 @@ export const LoginInputSchema = z.object({
 });
 
 export const UpdateProfileSchema = z.object({
-  name: z.string().min(1).max(80).optional(),
-  city: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(80).optional(),
+  city: City.optional(),
   address: z.string().min(3).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   diet: DietEnum.optional(),
-  allergens: z.array(z.string()).optional(),
+  allergens: Allergens.optional(),
   default_budget: z.number().int().positive().optional(),
 });
 

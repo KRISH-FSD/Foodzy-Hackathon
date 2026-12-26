@@ -230,7 +230,7 @@ export async function seedDatabase(db: AppDatabase): Promise<{ restaurants: numb
   if (existing.length > 0) {
     const restCount = (await db.select({ id: schema.restaurants.id }).from(schema.restaurants)).length;
     const dishCount = (await db.select({ id: schema.dishes.id }).from(schema.dishes)).length;
-    return { restaurants: restCount, dishes: dishCount };
+    if (restCount === 120 && dishCount === 3000) return { restaurants: restCount, dishes: dishCount };
   }
 
   const dataDir = resolveDataDir();

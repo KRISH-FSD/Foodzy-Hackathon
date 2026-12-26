@@ -1,40 +1,19 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { eq } from 'drizzle-orm';
 import { initDatabase, seedDatabase } from './db/index.js';
-import { users } from './db/schema.js';
-import { signupUser } from './services/auth.js';
 import { createApp } from './app.js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config();
 
-async function ensureDemoUser(db: Awaited<ReturnType<typeof initDatabase>>) {
-  const [existing] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, 'demo@twiggy.in'))
-    .limit(1);
-
-  if (!existing) {
-    await signupUser(db, {
-      email: 'demo@twiggy.in',
-      password: 'password123',
-      name: 'Aarav Sharma',
-      city: 'Bengaluru',
-      address: '100 Feet Rd, Indiranagar, Bengaluru 560038',
-      diet: 'veg',
-      allergens: ['peanut'],
-      default_budget: 500,
-    });
-  }
-}
-
 async function main() {
+  if (process.env.NODE_ENV === 'production' && (process.env.JWT_SECRET?.length ?? 0) < 32) {
+    throw new Error('Set JWT_SECRET to a random value of at least 32 characters.');
+  }
   const port = Number(process.env.PORT || 4000);
   const db = await initDatabase();
   const seeded = await seedDatabase(db);
-  await ensureDemoUser(db);
+
 
   const app = createApp(db);
   app.listen(port, '0.0.0.0', () => {

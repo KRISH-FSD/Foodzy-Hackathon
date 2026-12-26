@@ -16,8 +16,7 @@ export function createApp(db: AppDatabase) {
   );
   app.use(
     cors({
-      origin: true,
-      credentials: true,
+      origin: process.env.WEB_ORIGIN || 'http://localhost:3000',
     })
   );
   app.use(express.json({ limit: '1mb' }));

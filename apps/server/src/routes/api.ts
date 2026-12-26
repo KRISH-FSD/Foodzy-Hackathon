@@ -60,7 +60,7 @@ function handleRouteError(res: Response, err: unknown): void {
   console.error('[API Error]', err);
   res.status(500).json({
     error: 'INTERNAL_ERROR',
-    message: err instanceof Error ? err.message : 'Unexpected server error',
+    message: 'Unexpected server error',
   });
 }
 

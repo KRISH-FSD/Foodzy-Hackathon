@@ -1,86 +1,60 @@
-import { convertToCoreMessages, streamText } from 'ai';
-import {
-  buildGenieSystemPrompt,
-  connectMcpToolkit,
-  resolveLanguageModel,
-  type GenieUserProfile,
-  type PreferenceMemorySummary,
-} from '@/lib/genie-agent';
+import { createDataStreamResponse, formatDataStreamPart } from 'ai';
+import { createHmac, randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { runTurn, type Pending } from '@/lib/turn';
 
 export const maxDuration = 60;
+const backend = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
+const secret = process.env.JWT_SECRET || randomBytes(48);
+const sign = (id: string, state: Pending) => createHmac('sha256', secret)
+  .update(JSON.stringify(['genie-checkout', id, state])).digest('base64url');
+
+const input = z.object({
+  messages: z.array(z.object({ role: z.enum(['user','assistant']), content: z.string(),
+    annotations: z.array(z.unknown()).optional() })).min(1)
+});
+const ticket = z.object({
+  state: z.object({ confirmation_id:z.string(), total_amount:z.number(), requires_high_value_confirm:z.boolean(), second:z.boolean().optional() }),
+  signature: z.string()
+});
 
 export async function POST(req: Request) {
-  const authHeader = req.headers.get('authorization');
-  if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
-    return new Response(
-      JSON.stringify({ error: 'UNAUTHORIZED', message: 'Missing Bearer token.' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const token = authHeader.slice(7).trim();
-  const backendUrl = process.env.BACKEND_URL || 'http://localhost:4000';
-
-  const meRes = await fetch(`${backendUrl}/api/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!meRes.ok) {
-    return new Response(
-      JSON.stringify({ error: 'UNAUTHORIZED', message: 'Invalid or expired session token.' }),
-      { status: 401, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-  const { user } = (await meRes.json()) as { user: GenieUserProfile };
-
-  let memory: PreferenceMemorySummary | null = null;
-  try {
-    const memRes = await fetch(`${backendUrl}/api/preferences/memory`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (memRes.ok) {
-      memory = (await memRes.json()) as PreferenceMemorySummary;
+  const token = req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
+  if (!token) return new Response('Sign in to continue.', { status:401 });
+  const data = input.safeParse(await req.json().catch(() => null));
+  if (!data.success) return new Response('Invalid conversation.', {status:400});
+  const last = data.data.messages.at(-1)!;
+  if (last.role !== 'user' || !last.content.trim() || last.content.length > 1500) return new Response('Send a short request.', {status:400});
+  const headers = { Authorization: 'Bearer ' + token };
+  const [me, memory] = await Promise.all(['/api/auth/me','/api/preferences/memory'].map(path =>
+    fetch(backend + path,{headers, cache:'no-store'}).catch(() => null)));
+  if (!me) return new Response('Ordering service unavailable. Please try again.', {status:503});
+  if (!me.ok) return new Response('Session expired. Please sign in again.', {status:401});
+  const {user} = await me.json();
+  const recent = memory?.ok ? await memory.json() : null;
+  const previous = data.data.messages.at(-2);
+  const info = ticket.safeParse(previous?.annotations?.at(-1));
+  const pending = previous?.role === 'assistant' && info.success && sign(user.id, info.data.state) === info.data.signature
+    ? info.data.state : undefined;
+  return createDataStreamResponse({
+    async execute(stream) {
+      const reply = await runTurn(backend,token,user,last.content,pending,event => {
+        if (event.result === undefined) stream.write(formatDataStreamPart('tool_call', {
+          toolCallId:event.id, toolName:event.name, args:event.args
+        }));
+        else stream.write(formatDataStreamPart('tool_result',{toolCallId:event.id, result:event.result}));
+      },recent);
+      for (const chunk of reply.text.match(/\S+\s*/g) || []) {
+        if (req.signal.aborted) return;
+        stream.write(formatDataStreamPart('text',chunk));
+        await new Promise(resolve => setTimeout(resolve, 14));
+      }
+      if (reply.next) stream.writeMessageAnnotation({ state: {...reply.next}, signature: sign(user.id,reply.next) });
+      stream.write(formatDataStreamPart('finish_message',{finishReason:'stop'}));
+    },
+    onError(error) {
+      if (error instanceof Error && error.message.includes('No LLM API key')) return 'Selected AI provider has no key. Configure its key or select local mode.';
+      return 'Genie lost the connection. Check your cart and orders before retrying.';
     }
-  } catch {
-    memory = null;
-  }
-
-  let resolvedModel;
-  try {
-    resolvedModel = resolveLanguageModel();
-  } catch (err) {
-    return new Response(
-      JSON.stringify({
-        error: 'LLM_NOT_CONFIGURED',
-        message: err instanceof Error ? err.message : 'LLM API key missing.',
-      }),
-      { status: 503, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-
-  const body = await req.json();
-  const toolkit = await connectMcpToolkit(backendUrl, token);
-
-  try {
-    const result = streamText({
-      model: resolvedModel.model,
-      system: buildGenieSystemPrompt(user, memory),
-      messages: convertToCoreMessages(body.messages),
-      tools: toolkit.tools,
-      maxSteps: 8,
-      onFinish: async () => {
-        await toolkit.close();
-      },
-    });
-
-    return result.toDataStreamResponse();
-  } catch (err) {
-    await toolkit.close();
-    return new Response(
-      JSON.stringify({
-        error: 'AGENT_ERROR',
-        message: err instanceof Error ? err.message : 'Failed to stream Genie response',
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+  });
 }

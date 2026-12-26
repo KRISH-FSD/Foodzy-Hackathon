@@ -255,6 +255,7 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
     await client.connect(transport);
 
     const toolsList = await client.listTools();
+    for (const tool of toolsList.tools) expect(tool.outputSchema?.type).toBe('object');
     const names = toolsList.tools.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([

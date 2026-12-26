@@ -6,6 +6,7 @@ import { Users, Plus, ShoppingCart, ArrowLeft } from 'lucide-react';
 
 interface GroupData {
   share_code: string;
+  status:string;
   restaurant: {
     id: string;
     name: string;
@@ -37,6 +38,7 @@ export default function GroupOrderPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const code = params.code;
+  const [busy,wait]=useState(false);
   const [group, setGroup] = useState<GroupData | null>(null);
   const [participantName, setParticipantName] = useState('Friend');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -52,8 +54,17 @@ export default function GroupOrderPage() {
   }, [code]);
 
   useEffect(() => {
-    void loadGroup();
+    function refresh(){void loadGroup().catch(()=>setError('Group unavailable. Check your connection.'))}
+    refresh();
+    const timer = setInterval(refresh,5000);
+    return ()=>clearInterval(timer);
   }, [loadGroup]);
+
+  async function run(action:()=>Promise<void>){
+    wait(true);
+    try{await action()}catch{setError('Connection interrupted. Check your basket before trying again.')}
+    finally{wait(false)}
+  }
 
   async function addItem(dishId: string) {
     setError(null);
@@ -98,28 +109,28 @@ export default function GroupOrderPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] p-4 md:p-8">
+    <div className="min-h-screen bg-[#faf8f7] p-4 md:p-8">
       <div className="mx-auto max-w-4xl space-y-5">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => router.push('/')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Genie Chat
           </button>
-          <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">
-            Group Code: {code}
+          <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-bold text-orange-700">
+            Group order · {code.slice(0,6)}
           </span>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
             {error}
           </div>
         )}
         {statusMsg && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-700">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700">
             {statusMsg}
           </div>
         )}
@@ -132,13 +143,13 @@ export default function GroupOrderPage() {
                   <Users className="w-5 h-5 text-orange-500" />
                   {group.restaurant?.name}
                 </h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-slate-500">
                   {group.restaurant?.cuisine} • {group.restaurant?.city}
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-sm font-semibold text-slate-700 mb-1">
                   Your Name
                 </label>
                 <input
@@ -152,18 +163,18 @@ export default function GroupOrderPage() {
                 {group.menu.map((dish) => (
                   <div
                     key={dish.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm"
                   >
                     <div>
                       <div className="font-semibold text-slate-900">{dish.name}</div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[13px] text-slate-500">
                         ₹{dish.price} • {dish.veg_type.toUpperCase()} • Spice {dish.spice_level}/5
                         {dish.allergens.length > 0 ? ` • Allergens: ${dish.allergens.join(', ')}` : ''}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => addItem(dish.id)}
+                      disabled={busy || group.status!=='OPEN'} onClick={() => run(()=>addItem(dish.id))}
                       className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-2.5 py-1.5 font-semibold text-white hover:bg-orange-600"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add
@@ -176,16 +187,16 @@ export default function GroupOrderPage() {
             <div className="md:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 h-fit">
               <h2 className="text-sm font-bold text-slate-900">Group Basket</h2>
               {group.items.length === 0 ? (
-                <p className="text-xs text-slate-400">No items added yet.</p>
+                <p className="text-sm text-slate-400">No items added yet.</p>
               ) : (
-                <div className="divide-y divide-slate-100 text-xs">
+                <div className="divide-y divide-slate-100 text-sm">
                   {group.items.map((item) => (
                     <div key={item.id} className="flex justify-between py-2">
                       <div>
                         <div className="font-semibold text-slate-800">
                           {item.quantity}x {item.dish_name}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[13px] text-slate-500">
                           Added by {item.participant_name}
                         </div>
                       </div>
@@ -202,12 +213,12 @@ export default function GroupOrderPage() {
 
               <button
                 type="button"
-                onClick={importToHostCart}
-                disabled={group.items.length === 0}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                onClick={()=>run(importToHostCart)}
+                disabled={busy || group.items.length === 0 || group.status!=='OPEN'}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
-                Host: Import Safe Items to My Cart
+                {group.status==='OPEN'?'Host: Import Safe Items to My Cart':'Group imported'}
               </button>
             </div>
           </div>

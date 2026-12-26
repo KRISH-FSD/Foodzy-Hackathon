@@ -25,6 +25,7 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
     <div className="my-1.5 rounded-lg border border-slate-200 bg-slate-50/90 text-xs overflow-hidden">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-slate-100 transition-colors"
       >
@@ -36,15 +37,15 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
           ) : (
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
           )}
-          <Wrench className="w-3 h-3 text-slate-400" />
-          <code className="font-mono text-[11px] text-slate-800">{invocation.toolName}</code>
+          <Wrench className="w-3 h-3 text-slate-600" />
+          <code className="font-mono text-[12px] text-slate-800">{invocation.toolName}</code>
           {hasError && resultObj?.error ? (
             <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
               {String(resultObj.error)}
             </span>
           ) : null}
         </span>
-        <span className="flex items-center gap-1 text-slate-400">
+        <span className="flex items-center gap-1 text-slate-600">
           <span>{isDone ? (hasError ? 'Blocked' : 'MCP OK') : 'Running'}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </span>
@@ -53,19 +54,19 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
       {open && (
         <div className="border-t border-slate-200 bg-white px-3 py-2 space-y-2">
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-0.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-0.5">
               Input
             </div>
-            <pre className="overflow-x-auto rounded bg-slate-900 p-2 text-[11px] text-slate-100">
+            <pre className="overflow-x-auto rounded bg-slate-900 p-2 text-[12px] text-slate-100">
               {JSON.stringify(invocation.args, null, 2)}
             </pre>
           </div>
           {isDone && invocation.result !== undefined && (
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-0.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-0.5">
                 Output
               </div>
-              <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 text-[11px] text-emerald-200">
+              <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 text-[12px] text-emerald-200">
                 {JSON.stringify(invocation.result, null, 2)}
               </pre>
             </div>

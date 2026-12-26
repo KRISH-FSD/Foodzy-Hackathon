@@ -131,7 +131,7 @@ function Workspace({token,user,save,logout}:Session & {save:(token:string,user:U
     v.onend=()=>listen(false);v.start();
   }
   const tracker=active && <Tracker order={active} cancel={cancel}/>;
-  const hour=new Date().getHours();
+  const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',timeZone:'Asia/Kolkata',hourCycle:'h23'}).format(new Date()));
   const meal=hour<11?'breakfast':hour<16?'lunch':hour<19?'snack':'dinner';
   return <div className="shell">
     <header className="top">
@@ -194,7 +194,7 @@ function Workspace({token,user,save,logout}:Session & {save:(token:string,user:U
     </aside>
     {modal==='profile' && <AuthProfileModal token={token} user={user} close={()=>show(undefined)} save={save} logout={logout}/>}
     {modal==='menu' && <FoodMenu token={token} cuisine={cuisine} busy={busy} close={()=>show(undefined)}
-      add={async(dish_id,replace_cart)=>{await change({dish_id,replace_cart});toggle(true)}}/>}
+      add={async(dish_id,replace_cart)=>{await change({dish_id,replace_cart});toggle(window.innerWidth<=820)}}/>}
     {modal==='orders' && <Dialog title="Orders" close={()=>show(undefined)}>
       {!history.length && <p>No orders yet.</p>}
       {history.map(o=><div className="mb-5" key={o.order_id}><Tracker order={o} cancel={async()=>{

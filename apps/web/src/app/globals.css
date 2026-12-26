@@ -15,7 +15,7 @@ em {font-style:normal;color:var(--orange)}
 .sprite {display:block;flex:none;aspect-ratio:1;background:url(/genie.png) no-repeat 0 0/200% 200%;mix-blend-mode:multiply}
 .top,.brand,.location,.orders,.avatar,.toolbar,.cart-title,.quick,.quick button,.composer,.assurance,.between,.inline,.outline,.primary,.preferences>div,.stepper,.dish,.pill,.bag {display:flex;align-items:center;gap:.65em}
 .top {grid-column:1/-1;border-bottom:1px solid #dbd8d6;padding:0 2.15vw;gap:1.3em}
-.brand {gap:0;font-weight:1000;letter-spacing:-.047em;font-size:clamp(26px,2.28vw,38px);white-space:nowrap}
+.brand {gap:0;font-weight:950;letter-spacing:-.026em;font-size:clamp(26px,2.28vw,38px);white-space:nowrap}
 .logo {width:2.05em;background-position:0 100%;margin-left:-.28em;margin-right:.14em}
 .location {padding-left:1.5em;border-left:1px solid #d4d0cd;font-size:1.08em;font-weight:900;gap:.48em}
 .location svg:first-child{fill:var(--orange);stroke:white;width:1.55em;height:1.55em}
@@ -26,12 +26,12 @@ em {font-style:normal;color:var(--orange)}
 .chat {display:flex;flex-direction:column;min-width:0;min-height:0}
 .toolbar {padding:clamp(15px,2.3vh,29px) 2.35vw;gap:.75em}
 .toolbar>svg,.cart-title>svg,.preferences svg{color:var(--orange);width:1.4em;height:1.4em}
-.toolbar>b {font-weight:950;font-size:1.26em;letter-spacing:-.035em;margin-right:1.1em}
+.toolbar>b {font-weight:950;font-size:1.35em;letter-spacing:-.035em;margin-right:1.1em}
 .toolbar button:nth-of-type(2){border-left:1px solid #c7c3c3;padding-left:1.4em;margin-left:.6em}
 .conversation {flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .welcome {display:flex;flex-direction:column;align-items:center;width:min(93%,1010px);margin:auto;text-align:center;padding-bottom:1.3vh}
-.mascot {width:min(38%,34vh);margin:-1.4vh 0 -1.1vh}
-.welcome h1 {font-size:clamp(32px,min(3.85vw,5.6vh),65px);font-weight:1000;line-height:1.14;letter-spacing:-.05em}
+.mascot {width:min(38%,33vh);margin:-1.4vh 0 -2.15vh}
+.welcome h1 {font-size:clamp(32px,min(3.85vw,5.6vh),65px);font-weight:950;line-height:1.14;letter-spacing:-.033em}
 .welcome>p {font-size:clamp(16px,1.6vw,26px);margin:.45vh 0 3vh;color:var(--muted);font-weight:550;letter-spacing:-.015em}
 .cuisines {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8vw;width:100%}
 .cuisines button {position:relative;isolation:isolate;overflow:hidden;border-radius:1.25vw;height:clamp(126px,20.7vh,245px);max-height:16vw;background:#754219}
@@ -46,6 +46,7 @@ em {font-style:normal;color:var(--orange)}
 .cuisines svg{width:1.18em;height:1.18em}
 .quick {margin-top:2.4vh;width:94%;gap:1.65vw}
 .quick button {border:1px solid #aaa6aa;border-radius:3em;flex:auto;justify-content:center;font-weight:800;font-size:clamp(13px,1.38vw,23px);height:2.55em;line-height:1}
+.empty .outline{font-size:1.13em}
 .quick button:hover,.outline:hover,.pill:hover{background:#fff6ee}
 .quick svg{width:1.4em;height:1.4em}
 .chilli {width:2.15em;background-position:100% 100%;margin:0 -.36em}
@@ -59,16 +60,16 @@ footer {padding:1.25vh 2vw 1.65vh}
 .assurance svg{width:1.16em;height:1.16em}
 .rail {background:#faf8f7;display:flex;flex-direction:column;border-left:1px solid #e0dcd9;padding:2.25vh 2.1vw 4vh;overflow:auto}
 .cart-title,h2,h3 {font-weight:950;letter-spacing:-.035em;line-height:1.25}
-.cart-title,h2 {font-size:1.55em}
+.cart-title,h2 {font-size:1.62em}
 .cart-title{gap:.5em}
 .cart-title span {font-size:.68em;background:#edeae9;border-radius:3em;padding:.16em .85em}
 .empty {margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:3vh 0 5vh}
-.basket {width:min(80%,24vh);background-position:100% 0}
+.basket {width:min(80%,28vh);background-position:100% 0}
 .empty p {color:#5d5552;font-size:1.07em;line-height:1.4;max-width:18em;margin:.42em 0 1.4em}
 .outline,.primary,.pill {font-weight:800;justify-content:center;line-height:1.25;min-height:2.7em;padding:.5em 1.2em;border-radius:.72em}
 .outline {color:#dc5106;border:1.5px solid var(--orange);background:white}
-.preferences {border-top:1px solid #d7d2cf;padding-top:3vh;font-weight:700;font-size:1.06em;margin-top:auto}
-.preferences>div+div{margin-top:2vh;gap:1em}
+.preferences {border-top:1px solid #d7d2cf;padding-top:3vh;font-weight:700;font-size:1.12em;margin-top:auto}
+.preferences>div+div{margin-top:3vh;gap:1em}
 h3 {font-size:1.36em}
 .between,.dish {justify-content:space-between}
 .edit {color:var(--accent);font-weight:850}
@@ -157,3 +158,45 @@ dialog::backdrop,.scrim{background:#21120955;backdrop-filter:blur(3px)}
  .dialog-body{padding:19px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+@media(min-width:821px){
+ .mascot{margin-top:-2.8vh}
+ .brand{font-size:clamp(26px,2.42vw,38px)}
+ .orders,.location{font-size:1.14em}
+ .welcome>p{font-size:clamp(16px,1.68vw,26px)}
+ .welcome h1{font-size:clamp(32px,min(3.95vw,5.7vh),65px)}
+ .empty{margin-bottom:0}
+ .preferences{padding-bottom:3vh}
+}
+@media(min-width:821px) and (max-height:940px){
+ .mascot{width:min(34%,29vh)}
+ .cuisines button{height:19vh}
+ .quick button{height:2.35em}
+ .toolbar{padding-block:1.8vh}
+}
+@media(min-width:821px) and (max-height:790px){
+ .mascot{width:24vh}
+ .cuisines button{height:18vh}
+ .welcome>p{margin-bottom:2vh}
+ .quick{margin-top:2vh}
+ .quick button{font-size:16px}
+ .toolbar{font-size:16px}
+ .welcome h1{font-size:5.1vh}
+ .preferences{padding-bottom:0}
+}
+
+@media(min-width:601px){
+ .cuisines button {container-type:size}
+ .cuisines button::before{width:max(100cqw,100cqh);height:max(100cqw,100cqh);inset:50% auto auto 50%;translate:-50% -50%}
+}
+@media(min-width:821px) and (max-height:940px){
+ .rail{padding-bottom:2vh}
+ .basket{width:23vh}
+ .empty{padding:1vh 0 3vh}
+ .preferences{padding-top:2.3vh;padding-bottom:1vh}
+ .preferences>div+div{margin-top:2.25vh}
+}
+@media(min-width:821px) and (max-height:720px){
+ .shell{font-size:15px}
+ .quick button{font-size:14px}
+}

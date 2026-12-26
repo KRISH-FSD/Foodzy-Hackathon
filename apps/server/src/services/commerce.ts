@@ -492,6 +492,14 @@ async function changeItem(
     .from(cartItems)
     .where(eq(cartItems.cartId, cart.id));
 
+  if (input.swap_out) {
+    if (cart.restaurantId !== rest.id || !existingItems.some(i => i.dishId === input.swap_out)
+        || existingItems.some(i => i.dishId === dish.id)) {
+      throw new CommerceError('SWAP_CONFLICT', 'Your cart changed. Review the cart before swapping.', 409);
+    }
+    await db.delete(cartItems).where(and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, input.swap_out)));
+  }
+
   if (cart.restaurantId && cart.restaurantId !== rest.id && existingItems.length > 0) {
     if (!input.replace_cart) {
       const [currentRest] = await db

@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   transpilePackages: ['@twiggy/shared'],
   async rewrites() {
-    const backend = process.env.BACKEND_URL || 'http://localhost:4000';
+    const backend = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
     return [
       {
         source: '/api/eval/:path*',

@@ -78,6 +78,7 @@ export const AddToCartInputSchema = z.object({
   dish_id: z.string().min(1).describe('Dish ID such as D0001'),
   quantity: z.number().int().min(0).max(50).default(1).describe('Quantity to add or set; 0 removes the item when mode is set'),
   mode: z.enum(['add', 'set', 'remove']).optional().default('add').describe('add increments quantity, set sets exact quantity, remove removes dish'),
+  swap_out: z.string().optional().describe('Atomically replace this cart dish with the requested dish at the same restaurant'),
   replace_cart: z.boolean().optional().default(false).describe('If true, clears existing items from another restaurant before adding'),
 });
 

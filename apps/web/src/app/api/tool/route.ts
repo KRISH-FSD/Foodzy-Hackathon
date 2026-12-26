@@ -3,8 +3,15 @@ import { connectMcpToolkit } from '@/lib/genie-agent';
 
 // Button actions share the same remote tools. Checkout runs through the chat policy.
 const requestSchema = z.object({
-  name: z.enum(['search_restaurants', 'get_menu', 'view_cart', 'add_to_cart', 'track_order', 'cancel_order']),
-  args: z.record(z.unknown()).default({})
+  name: z.enum([
+    'search_restaurants',
+    'get_menu',
+    'view_cart',
+    'add_to_cart',
+    'track_order',
+    'cancel_order',
+  ]),
+  args: z.record(z.unknown()).default({}),
 });
 
 export async function POST(req: Request) {
@@ -21,6 +28,12 @@ export async function POST(req: Request) {
       await kit.close();
     }
   } catch {
-    return Response.json({ error: 'UNAVAILABLE', message: 'Could not reach the ordering service. Check your session and try again.' }, {status: 502});
+    return Response.json(
+      {
+        error: 'UNAVAILABLE',
+        message: 'Could not reach the ordering service. Check your session and try again.',
+      },
+      { status: 502 },
+    );
   }
 }

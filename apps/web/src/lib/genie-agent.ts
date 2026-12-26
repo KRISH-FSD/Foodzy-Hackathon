@@ -56,7 +56,7 @@ export function resolveLanguageModel(): { model: LanguageModelV1; provider: stri
   }
 
   throw new Error(
-    'No LLM API key configured. Set GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in .env.'
+    'No LLM API key configured. Set GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY in .env.',
   );
 }
 
@@ -75,7 +75,7 @@ export async function connectMcpToolkit(backendUrl: string, bearerToken: string)
   async function callMcp(name: string, args: Record<string, unknown>) {
     const result = await client.callTool({ name, arguments: args });
     const textPart = (result.content as Array<{ type: string; text?: string }>)?.find(
-      (c) => c.type === 'text' && typeof c.text === 'string'
+      (c) => c.type === 'text' && typeof c.text === 'string',
     );
     if (textPart?.text) {
       try {

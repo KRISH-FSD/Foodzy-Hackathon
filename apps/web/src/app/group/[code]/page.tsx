@@ -6,7 +6,7 @@ import { Users, Plus, ShoppingCart, ArrowLeft } from 'lucide-react';
 
 interface GroupData {
   share_code: string;
-  status:string;
+  status: string;
   restaurant: {
     id: string;
     name: string;
@@ -38,7 +38,7 @@ export default function GroupOrderPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const code = params.code;
-  const [busy,wait]=useState(false);
+  const [busy, wait] = useState(false);
   const [group, setGroup] = useState<GroupData | null>(null);
   const [participantName, setParticipantName] = useState('Friend');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -54,16 +54,23 @@ export default function GroupOrderPage() {
   }, [code]);
 
   useEffect(() => {
-    function refresh(){void loadGroup().catch(()=>setError('Group unavailable. Check your connection.'))}
+    function refresh() {
+      void loadGroup().catch(() => setError('Group unavailable. Check your connection.'));
+    }
     refresh();
-    const timer = setInterval(refresh,5000);
-    return ()=>clearInterval(timer);
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
   }, [loadGroup]);
 
-  async function run(action:()=>Promise<void>){
+  async function run(action: () => Promise<void>) {
     wait(true);
-    try{await action()}catch{setError('Connection interrupted. Check your basket before trying again.')}
-    finally{wait(false)}
+    try {
+      await action();
+    } catch {
+      setError('Connection interrupted. Check your basket before trying again.');
+    } finally {
+      wait(false);
+    }
   }
 
   async function addItem(dishId: string) {
@@ -120,7 +127,7 @@ export default function GroupOrderPage() {
             <ArrowLeft className="w-4 h-4" /> Back to Genie Chat
           </button>
           <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-bold text-orange-700">
-            Group order · {code.slice(0,6)}
+            Group order · {code.slice(0, 6)}
           </span>
         </div>
 
@@ -149,9 +156,7 @@ export default function GroupOrderPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Your Name
-                </label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">Your Name</label>
                 <input
                   value={participantName}
                   onChange={(e) => setParticipantName(e.target.value)}
@@ -174,7 +179,8 @@ export default function GroupOrderPage() {
                     </div>
                     <button
                       type="button"
-                      disabled={busy || group.status!=='OPEN'} onClick={() => run(()=>addItem(dish.id))}
+                      disabled={busy || group.status !== 'OPEN'}
+                      onClick={() => run(() => addItem(dish.id))}
                       className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-2.5 py-1.5 font-semibold text-white hover:bg-orange-600"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add
@@ -213,12 +219,12 @@ export default function GroupOrderPage() {
 
               <button
                 type="button"
-                onClick={()=>run(importToHostCart)}
-                disabled={busy || group.items.length === 0 || group.status!=='OPEN'}
+                onClick={() => run(importToHostCart)}
+                disabled={busy || group.items.length === 0 || group.status !== 'OPEN'}
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
-                {group.status==='OPEN'?'Host: Import Safe Items to My Cart':'Group imported'}
+                {group.status === 'OPEN' ? 'Host: Import Safe Items to My Cart' : 'Group imported'}
               </button>
             </div>
           </div>

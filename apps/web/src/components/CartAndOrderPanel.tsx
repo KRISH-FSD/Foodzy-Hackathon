@@ -1,116 +1,397 @@
 'use client';
 
-import { useState,useEffect } from 'react';
-import { Menu, ShoppingBag, Minus, Plus, Leaf, Wallet, ShieldCheck, Users, X, Trash2, Truck, Copy } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  Menu,
+  ShoppingBag,
+  Minus,
+  Plus,
+  Leaf,
+  Wallet,
+  ShieldCheck,
+  Users,
+  X,
+  Trash2,
+  Truck,
+  Copy,
+} from 'lucide-react';
 import { CUISINES } from '@twiggy/shared';
 import { diets, request, tool } from '@/lib/client';
 import type { CartState, OrderDetail, UserProfile } from '@/lib/types';
 import { Dialog } from './AuthProfileModal';
 
-type Dish = {id:string; name:string; price:number; veg_type:string; jain_friendly:boolean; allergens:string[]; spice_level:number; eta_minutes:number};
-type Restaurant = {id:string;name:string;rating:number;cuisine:string;matching_safe_dishes:Dish[]};
+type Dish = {
+  id: string;
+  name: string;
+  price: number;
+  veg_type: string;
+  jain_friendly: boolean;
+  allergens: string[];
+  spice_level: number;
+  eta_minutes: number;
+};
+type Restaurant = {
+  id: string;
+  name: string;
+  rating: number;
+  cuisine: string;
+  matching_safe_dishes: Dish[];
+};
 
-function Labels({dish}:{dish:Pick<Dish,'veg_type'|'jain_friendly'|'allergens'>}) {
-  return <span className="labels"><b className={dish.veg_type}>{dish.jain_friendly?'Jain':dish.veg_type}</b>{dish.allergens.map(a=><span key={a}>{a.replace('_',' ')}</span>)}</span>;
+function Labels({ dish }: { dish: Pick<Dish, 'veg_type' | 'jain_friendly' | 'allergens'> }) {
+  return (
+    <span className="labels">
+      <b className={dish.veg_type}>{dish.jain_friendly ? 'Jain' : dish.veg_type}</b>
+      {dish.allergens.map((a) => (
+        <span key={a}>{a.replace('_', ' ')}</span>
+      ))}
+    </span>
+  );
 }
 
-export function FoodMenu({token,cuisine,close,add,busy}:{token:string;cuisine:string;close:()=>void;add:(dish:string,replace:boolean)=>Promise<void>;busy:boolean}) {
-  const [filter,setFilter]=useState(cuisine);
-  const [query,search]=useState('');
-  const [restaurants,set]=useState<Restaurant[]>([]);
-  const [detail,open]=useState<Restaurant>();
-  const [error,fail]=useState('');
-  const [loading,wait]=useState(true);
-  const [replace,ask]=useState('');
-  useEffect(()=>{
-    let active=true;
-    wait(true);fail('');ask('');
-    const timer=setTimeout(async()=>{
-      try {
-        const result=detail ? await tool(token,'get_menu',{restaurant_id:detail.id,query}) :
-          await tool(token,'search_restaurants',{cuisine:filter,query,limit:30});
-        if(active) set(detail ? [{...detail,matching_safe_dishes:result.dishes}] : result.restaurants);
-      }catch(e){if(active)fail((e as Error).message)}finally{if(active)wait(false)}
-    },160);
-    return ()=>{active=false;clearTimeout(timer)};
-  },[token,filter,query,detail]);
-  async function select(id:string,confirmed=false){
+export function FoodMenu({
+  token,
+  cuisine,
+  close,
+  add,
+  busy,
+}: {
+  token: string;
+  cuisine: string;
+  close: () => void;
+  add: (dish: string, replace: boolean) => Promise<void>;
+  busy: boolean;
+}) {
+  const [filter, setFilter] = useState(cuisine);
+  const [query, search] = useState('');
+  const [restaurants, set] = useState<Restaurant[]>([]);
+  const [detail, open] = useState<Restaurant>();
+  const [error, fail] = useState('');
+  const [loading, wait] = useState(true);
+  const [replace, ask] = useState('');
+  useEffect(() => {
+    let active = true;
+    wait(true);
     fail('');
-    try{await add(id,confirmed);close()}catch(e){
-      if((e as Error).message.includes('replace_cart')) ask(id);
+    ask('');
+    const timer = setTimeout(async () => {
+      try {
+        const result = detail
+          ? await tool(token, 'get_menu', { restaurant_id: detail.id, query })
+          : await tool(token, 'search_restaurants', { cuisine: filter, query, limit: 30 });
+        if (active)
+          set(detail ? [{ ...detail, matching_safe_dishes: result.dishes }] : result.restaurants);
+      } catch (e) {
+        if (active) fail((e as Error).message);
+      } finally {
+        if (active) wait(false);
+      }
+    }, 160);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [token, filter, query, detail]);
+  async function select(id: string, confirmed = false) {
+    fail('');
+    try {
+      await add(id, confirmed);
+      close();
+    } catch (e) {
+      if ((e as Error).message.includes('replace_cart')) ask(id);
       else fail((e as Error).message);
     }
   }
-  return <Dialog title={detail?.name || 'Browse menu'} close={close}>
-    <div className="pair settings mb-4"><input aria-label="Search menu" placeholder="Search dishes" value={query} onChange={e=>search(e.target.value)}/>
-    {detail?<button className="outline" onClick={()=>{open(undefined);search('')}}>All restaurants</button>:<select aria-label="Cuisine" value={filter} onChange={e=>setFilter(e.target.value)}>
-      <option value="">All cuisines</option>{CUISINES.map(c=><option key={c}>{c}</option>)}</select>}</div>
-    {error && <p role="alert">{error}</p>}
-    {loading?'Searching…':!restaurants.some(r=>r.matching_safe_dishes.length)?
-      <div className="my-6"><p>No matching dishes for your preferences here.</p><button className="edit mt-3" onClick={()=>{search('');setFilter('');open(undefined)}}>Explore all cuisines</button></div>:
-      restaurants.map(r=><section className="mb-5" key={r.id}>
-        {!detail && <div className="between"><strong>{r.name} · ★ {r.rating}</strong><button className="edit" onClick={()=>{open(r);search('')}}>Full menu</button></div>}
-        {r.matching_safe_dishes.map(d=><div className="dish" key={d.id}>
-          <div><strong>{d.name}</strong><Labels dish={d}/><small>₹{d.price} · {d.eta_minutes} min · Spice {d.spice_level}/5</small>
-          {replace===d.id && <p>Replace the cart from another restaurant?</p>}</div>
-          <button className="outline" disabled={busy} onClick={()=>select(d.id,replace===d.id)}>{replace===d.id?'Replace':'+ Add'}</button>
-        </div>)}
-      </section>)}
-  </Dialog>;
+  return (
+    <Dialog title={detail?.name || 'Browse menu'} close={close}>
+      <div className="pair settings mb-4">
+        <input
+          aria-label="Search menu"
+          placeholder="Search dishes"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        {detail ? (
+          <button
+            className="outline"
+            onClick={() => {
+              open(undefined);
+              search('');
+            }}
+          >
+            All restaurants
+          </button>
+        ) : (
+          <select aria-label="Cuisine" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">All cuisines</option>
+            {CUISINES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {loading ? (
+        'Searching…'
+      ) : !restaurants.some((r) => r.matching_safe_dishes.length) ? (
+        <div className="my-6">
+          <p>No matching dishes for your preferences here.</p>
+          <button
+            className="edit mt-3"
+            onClick={() => {
+              search('');
+              setFilter('');
+              open(undefined);
+            }}
+          >
+            Explore all cuisines
+          </button>
+        </div>
+      ) : (
+        restaurants.map((r) => (
+          <section className="mb-5" key={r.id}>
+            {!detail && (
+              <div className="between">
+                <strong>
+                  {r.name} · ★ {r.rating}
+                </strong>
+                <button
+                  className="edit"
+                  onClick={() => {
+                    open(r);
+                    search('');
+                  }}
+                >
+                  Full menu
+                </button>
+              </div>
+            )}
+            {r.matching_safe_dishes.map((d) => (
+              <div className="dish" key={d.id}>
+                <div>
+                  <strong>{d.name}</strong>
+                  <Labels dish={d} />
+                  <small>
+                    ₹{d.price} · {d.eta_minutes} min · Spice {d.spice_level}/5
+                  </small>
+                  {replace === d.id && <p>Replace the cart from another restaurant?</p>}
+                </div>
+                <button
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => select(d.id, replace === d.id)}
+                >
+                  {replace === d.id ? 'Replace' : '+ Add'}
+                </button>
+              </div>
+            ))}
+          </section>
+        ))
+      )}
+    </Dialog>
+  );
 }
 
-export function Tracker({order,cancel}:{order:OrderDetail;cancel:()=>void}){
-  const steps=['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
-  const index=steps.indexOf(order.status);
-  return <section className="tracker" aria-live="polite">
-    <div className="between"><b className="inline"><Truck size={19}/>{order.status.replaceAll('_',' ')}</b>
-    {index>=0 && index<2 && <button className="edit" onClick={cancel}>Cancel order</button>}</div>
-    <small>{order.restaurant_name} · {order.order_id} · ₹{order.total_amount}</small>
-    {index>=0 && <div className="flex gap-1 my-2">{steps.map((s,i)=><div key={s} title={s} className={'h-1.5 flex-1 rounded '+(i<=index?'bg-orange-500':'bg-stone-200')}/>)}</div>}
-    {order.events.at(-1)?.message}
-  </section>
+export function Tracker({ order, cancel }: { order: OrderDetail; cancel: () => void }) {
+  const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+  const index = steps.indexOf(order.status);
+  return (
+    <section className="tracker" aria-live="polite">
+      <div className="between">
+        <b className="inline">
+          <Truck size={19} />
+          {order.status.replaceAll('_', ' ')}
+        </b>
+        {index >= 0 && index < 2 && (
+          <button className="edit" onClick={cancel}>
+            Cancel order
+          </button>
+        )}
+      </div>
+      <small>
+        {order.restaurant_name} · {order.order_id} · ₹{order.total_amount}
+      </small>
+      {index >= 0 && (
+        <div className="flex gap-1 my-2">
+          {steps.map((s, i) => (
+            <div
+              key={s}
+              title={s}
+              className={'h-1.5 flex-1 rounded ' + (i <= index ? 'bg-orange-500' : 'bg-stone-200')}
+            />
+          ))}
+        </div>
+      )}
+      {order.events.at(-1)?.message}
+    </section>
+  );
 }
 
-export function CartAndOrderPanel({cart,user,token,close,menu,profile,change,preview,busy,count,children}:{
-  cart:CartState|null; user:UserProfile; token:string; close:()=>void;menu:()=>void;profile:()=>void;
-  change:(id:string,qty:number)=>void; preview:()=>void;busy:boolean;count:number;children:React.ReactNode
-}){
-  const [link,share]=useState('');
-  const [note,notify]=useState('');
-  async function group(){
-    try{
-      const result=await request('group-orders',token,{restaurant_id:cart?.restaurant?.id});
-      share(location.origin+'/group/'+result.share_code);
-    } catch(e){notify((e as Error).message)}
+export function CartAndOrderPanel({
+  cart,
+  user,
+  token,
+  close,
+  menu,
+  profile,
+  change,
+  preview,
+  busy,
+  count,
+  children,
+}: {
+  cart: CartState | null;
+  user: UserProfile;
+  token: string;
+  close: () => void;
+  menu: () => void;
+  profile: () => void;
+  change: (id: string, qty: number) => void;
+  preview: () => void;
+  busy: boolean;
+  count: number;
+  children: React.ReactNode;
+}) {
+  const [link, share] = useState('');
+  const [note, notify] = useState('');
+  async function group() {
+    try {
+      const result = await request('group-orders', token, { restaurant_id: cart?.restaurant?.id });
+      share(location.origin + '/group/' + result.share_code);
+    } catch (e) {
+      notify((e as Error).message);
+    }
   }
-  return <>
-    <div className="cart-title"><ShoppingBag/>Your cart <span>{count}</span><button className="mobile ml-auto" aria-label="Close cart" onClick={close}><X/></button></div>
-    {children}
-    {!cart?.items.length?<div className="empty">
-      <div className="sprite basket"/><h2>Your cart is empty</h2>
-      <p>Add dishes through chat or browse the menu.</p>
-      <button className="outline" onClick={menu}><Menu/>Browse menu</button>
-    </div>:<section className="filled">
-      <div className="between"><h3>{cart.restaurant?.name}</h3><small>{cart.eta_minutes} min</small></div>
-      {cart.items.map(i=><div key={i.dish_id} className="dish"><div><strong>{i.name}</strong><Labels dish={i}/><small>₹{i.unit_price} each · Spice {i.spice_level}/5</small></div>
-        <div className="text-right"><b>₹{i.line_total}</b><div className="stepper"><button disabled={busy} aria-label="Decrease" onClick={()=>change(i.dish_id,i.quantity-1)}><Minus/></button>{i.quantity}
-          <button disabled={busy} aria-label="Increase" onClick={()=>change(i.dish_id,i.quantity+1)}><Plus/></button>
-          <button disabled={busy} aria-label="Remove" onClick={()=>change(i.dish_id,0)}><Trash2/></button></div></div></div>)}
-      <div className="between"><button className="edit" onClick={menu}>Add dishes</button>
-        <button className="inline" onClick={group}><Users size={17}/>Group link</button></div>
-      {link && <div className="between gap-2"><a href={link} className="truncate underline">{link}</a><button aria-label="Copy link" onClick={async()=>{try{await navigator.clipboard.writeText(link);notify('Link copied')}catch{notify('Select the link to copy it')}}}><Copy size={18}/></button></div>}
-      {note}
-      <div className="between"><span>Subtotal</span>₹{cart.subtotal}</div>
-      <div className="between"><span>Delivery</span>Free</div>
-      <div className="between text-xl font-bold"><span>Total</span>₹{cart.total_amount}</div>
-      <p className="muted">{cart.delivery_address}</p>
-      {cart.budget_warning && <p className="warning">₹{cart.total_amount-cart.budget_limit} above your budget</p>}
-      <button className="primary" disabled={busy} onClick={preview}>Preview order</button>
-    </section>}
-    <div className="preferences"><div className="between"><h3>Your preferences</h3><button className="edit" onClick={profile}>Edit</button></div>
-      <div><Leaf color="#46861a"/>{diets[user.diet]}</div>
-      <div><ShieldCheck/>{user.allergens.length?'No '+user.allergens.map(a=>a==='peanut'?'peanuts':a.replace('_',' ')).join(', '):'No allergens selected'}</div>
-      <div><Wallet/>₹{user.default_budget} budget</div>
-    </div>
-  </>
+  return (
+    <>
+      <div className="cart-title">
+        <ShoppingBag />
+        Your cart <span>{count}</span>
+        <button className="mobile ml-auto" aria-label="Close cart" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {children}
+      {!cart?.items.length ? (
+        <div className="empty">
+          <div className="sprite basket" />
+          <h2>Your cart is empty</h2>
+          <p>Add dishes through chat or browse the menu.</p>
+          <button className="outline" onClick={menu}>
+            <Menu />
+            Browse menu
+          </button>
+        </div>
+      ) : (
+        <section className="filled">
+          <div className="between">
+            <h3>{cart.restaurant?.name}</h3>
+            <small>{cart.eta_minutes} min</small>
+          </div>
+          {cart.items.map((i) => (
+            <div key={i.dish_id} className="dish">
+              <div>
+                <strong>{i.name}</strong>
+                <Labels dish={i} />
+                <small>
+                  ₹{i.unit_price} each · Spice {i.spice_level}/5
+                </small>
+              </div>
+              <div className="text-right">
+                <b>₹{i.line_total}</b>
+                <div className="stepper">
+                  <button
+                    disabled={busy}
+                    aria-label="Decrease"
+                    onClick={() => change(i.dish_id, i.quantity - 1)}
+                  >
+                    <Minus />
+                  </button>
+                  {i.quantity}
+                  <button
+                    disabled={busy}
+                    aria-label="Increase"
+                    onClick={() => change(i.dish_id, i.quantity + 1)}
+                  >
+                    <Plus />
+                  </button>
+                  <button disabled={busy} aria-label="Remove" onClick={() => change(i.dish_id, 0)}>
+                    <Trash2 />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          <div className="between">
+            <button className="edit" onClick={menu}>
+              Add dishes
+            </button>
+            <button className="inline" onClick={group}>
+              <Users size={17} />
+              Group link
+            </button>
+          </div>
+          {link && (
+            <div className="between gap-2">
+              <a href={link} className="truncate underline">
+                {link}
+              </a>
+              <button
+                aria-label="Copy link"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    notify('Link copied');
+                  } catch {
+                    notify('Select the link to copy it');
+                  }
+                }}
+              >
+                <Copy size={18} />
+              </button>
+            </div>
+          )}
+          {note}
+          <div className="between">
+            <span>Subtotal</span>₹{cart.subtotal}
+          </div>
+          <div className="between">
+            <span>Delivery</span>Free
+          </div>
+          <div className="between text-xl font-bold">
+            <span>Total</span>₹{cart.total_amount}
+          </div>
+          <p className="muted">{cart.delivery_address}</p>
+          {cart.budget_warning && (
+            <p className="warning">₹{cart.total_amount - cart.budget_limit} above your budget</p>
+          )}
+          <button className="primary" disabled={busy} onClick={preview}>
+            Preview order
+          </button>
+        </section>
+      )}
+      <div className="preferences">
+        <div className="between">
+          <h3>Your preferences</h3>
+          <button className="edit" onClick={profile}>
+            Edit
+          </button>
+        </div>
+        <div>
+          <Leaf color="#46861a" />
+          {diets[user.diet]}
+        </div>
+        <div>
+          <ShieldCheck />
+          {user.allergens.length
+            ? 'No ' +
+              user.allergens.map((a) => (a === 'peanut' ? 'peanuts' : a.replace('_', ' '))).join(', ')
+            : 'No allergens selected'}
+        </div>
+        <div>
+          <Wallet />₹{user.default_budget} budget
+        </div>
+      </div>
+    </>
+  );
 }

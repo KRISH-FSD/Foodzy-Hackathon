@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   CANCELLABLE_STATUSES,
   CONFIRMATION_TTL_MS,
@@ -9,7 +9,7 @@ import {
   computeDeliveryEtaMinutes,
   computeTravelMinutes,
   haversineKm,
-  normalizeCity,
+  normalizeCity, isDietCompatible,
   type AddToCartInput,
   type GetMenuInput,
   type OrderStatus,
@@ -88,7 +88,7 @@ export async function searchRestaurants(
 
   // Fetch all dishes for this city's restaurants once (max 20 * 25 = 500 rows)
   const restIds = new Set(allRestaurants.map((r) => r.id));
-  const allDishes = await db.select().from(dishes);
+  const allDishes = await db.select().from(dishes).where(inArray(dishes.restaurantId, [...restIds]));
   const dishesByRestaurant = new Map<string, DishRow[]>();
   for (const d of allDishes) {
     if (!restIds.has(d.restaurantId)) continue;
@@ -130,7 +130,7 @@ export async function searchRestaurants(
       rest.name.toLowerCase().includes(queryLower) ||
       rest.cuisine.toLowerCase().includes(queryLower);
 
-    if (!input.include_closed && !rest.isOpen && !(queryLower && rest.name.toLowerCase().includes(queryLower))) {
+    if ((input.open_only ?? !input.include_closed) && !rest.isOpen) {
       continue;
     }
     if (cuisineLower && !rest.cuisine.toLowerCase().includes(cuisineLower)) {
@@ -146,6 +146,10 @@ export async function searchRestaurants(
 
     const safeDishes = menu.filter((d) => {
       if (!checkDishSafety(user, toDishSafetyInput(d)).safe) return false;
+      if (input.veg && d.vegType !== 'veg') return false;
+      if (input.diet && !isDietCompatible(input.diet, toDishSafetyInput(d))) return false;
+      if (input.spice_level !== undefined && d.spiceLevel !== input.spice_level) return false;
+      if (input.max_eta !== undefined && d.prepMinutes + travelMinutes > input.max_eta) return false;
       if (input.max_price !== undefined && d.price > input.max_price) return false;
       if (input.min_spice !== undefined && d.spiceLevel < input.min_spice) return false;
       if (input.max_spice !== undefined && d.spiceLevel > input.max_spice) return false;
@@ -153,7 +157,7 @@ export async function searchRestaurants(
         return false;
       }
       if (queryLower && !restMatchesQuery) {
-        return d.name.toLowerCase().includes(queryLower);
+        return d.name.toLowerCase().includes(queryLower) || d.id.toLowerCase() === queryLower;
       }
       return true;
     });

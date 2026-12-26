@@ -56,6 +56,11 @@ export const SearchRestaurantsInputSchema = z.object({
   min_rating: z.number().min(0).max(5).optional().describe('Minimum restaurant rating (0 to 5)'),
   min_spice: z.number().int().min(0).max(5).optional().describe('Minimum spice level (0 to 5)'),
   max_spice: z.number().int().min(0).max(5).optional().describe('Maximum spice level (0 to 5)'),
+  diet: DietEnum.optional().describe('Additional restriction, never relaxes profile diet'),
+  veg: z.boolean().optional(),
+  max_eta: z.number().int().positive().optional(),
+  spice_level: z.number().int().min(0).max(5).optional(),
+  open_only: z.boolean().optional(),
   include_closed: z.boolean().optional().default(false).describe('Whether to include closed restaurants in results'),
   limit: z.number().int().min(1).max(30).optional().default(10),
 });

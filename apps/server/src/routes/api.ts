@@ -131,6 +131,11 @@ export function createApiRouter(db: AppDatabase): Router {
         min_rating: req.query.min_rating ? Number(req.query.min_rating) : undefined,
         min_spice: req.query.min_spice ? Number(req.query.min_spice) : undefined,
         max_spice: req.query.max_spice ? Number(req.query.max_spice) : undefined,
+        diet: req.query.diet,
+        veg: req.query.veg === 'true',
+        max_eta: req.query.max_eta ? Number(req.query.max_eta) : undefined,
+        spice_level: req.query.spice_level !== undefined ? Number(req.query.spice_level) : undefined,
+        open_only: req.query.open_only === undefined ? undefined : req.query.open_only !== 'false',
         include_closed: req.query.include_closed === 'true',
         limit: req.query.limit ? Number(req.query.limit) : 10,
       });

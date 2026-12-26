@@ -19,7 +19,7 @@ export function haversineKm(
 }
 
 export function computeTravelMinutes(distanceKm: number): number {
-  return Math.max(4, Math.round(distanceKm * 2.5));
+  return Math.max(4, Math.round(distanceKm * 3));
 }
 
 export function computeDeliveryEtaMinutes(

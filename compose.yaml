@@ -1,0 +1,19 @@
+services:
+  genie:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Supply a random JWT_SECRET of at least 32 characters}
+      DATABASE_URL: ${DATABASE_URL:-}
+      ORDER_SIM_STEP_MS: ${ORDER_SIM_STEP_MS:-5000}
+      LLM_PROVIDER: ${LLM_PROVIDER:-local}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - genie-data:/app/.data
+volumes:
+  genie-data:

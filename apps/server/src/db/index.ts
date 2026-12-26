@@ -73,6 +73,7 @@ const DDL_STATEMENTS = [
     quantity INTEGER NOT NULL,
     unit_price INTEGER NOT NULL
   );`,
+  `CREATE INDEX IF NOT EXISTS idx_cart_items_parent ON cart_items(cart_id);`,
   `CREATE TABLE IF NOT EXISTS order_confirmations (
     confirmation_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -118,6 +119,9 @@ const DDL_STATEMENTS = [
     message TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `CREATE INDEX IF NOT EXISTS idx_orders_user_date ON orders(user_id, created_at DESC);`,
+  `CREATE INDEX IF NOT EXISTS idx_order_items_parent ON order_items(order_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_order_events_parent ON order_events(order_id);`,
   `CREATE TABLE IF NOT EXISTS group_orders (
     id TEXT PRIMARY KEY,
     share_code TEXT NOT NULL UNIQUE,

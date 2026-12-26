@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, ne, inArray, isNull } from 'drizzle-orm';
 import {
   CANCELLABLE_STATUSES,
   CONFIRMATION_TTL_MS,
@@ -18,6 +18,7 @@ import {
 } from '@twiggy/shared';
 import type { AppDatabase } from '../db/index.js';
 import {
+  users,
   cartItems,
   carts,
   dishes,
@@ -291,7 +292,28 @@ export async function getMenu(
   };
 }
 
-async function getOrCreateCart(db: AppDatabase, userId: string) {
+type Tx = Parameters<Parameters<AppDatabase['transaction']>[0]>[0];
+type Store = AppDatabase | Tx;
+
+async function lockCustomer(tx: Tx, id: string) {
+  const [current] = await tx.select().from(users).where(eq(users.id, id)).for('update');
+  if (!current) throw new CommerceError('UNAUTHORIZED', 'Session expired.', 401);
+  return current;
+}
+
+export function addToCart(db: AppDatabase, user: UserRow, input: AddToCartInput) {
+  return db.transaction(async tx => changeItem(tx, await lockCustomer(tx, user.id), input));
+}
+
+export function clearCart(db: AppDatabase, user: UserRow) {
+  return db.transaction(async tx => clearItems(tx, await lockCustomer(tx, user.id)));
+}
+
+export function previewOrder(db: AppDatabase, user: UserRow) {
+  return db.transaction(async tx => preview(tx, await lockCustomer(tx, user.id)));
+}
+
+async function getOrCreateCart(db: Store, userId: string) {
   const [existing] = await db
     .select()
     .from(carts)
@@ -306,11 +328,14 @@ async function getOrCreateCart(db: AppDatabase, userId: string) {
       userId,
       restaurantId: null,
     })
+    .onConflictDoNothing()
     .returning();
-  return created;
+  if (created) return created;
+  const [winner] = await db.select().from(carts).where(eq(carts.userId, userId));
+  return winner;
 }
 
-export async function viewCart(db: AppDatabase, user: UserRow) {
+export async function viewCart(db: Store, user: UserRow) {
   const cart = await getOrCreateCart(db, user.id);
   const rows = await db
     .select({
@@ -395,8 +420,8 @@ export async function viewCart(db: AppDatabase, user: UserRow) {
   };
 }
 
-export async function addToCart(
-  db: AppDatabase,
+async function changeItem(
+  db: Tx,
   user: UserRow,
   input: AddToCartInput
 ) {
@@ -492,6 +517,7 @@ export async function addToCart(
   const existingItem = existingItems.find((item) => item.dishId === dish.id && (!cart.restaurantId || cart.restaurantId === rest.id));
   if (existingItem) {
     const nextQty = input.mode === 'set' ? input.quantity : existingItem.quantity + input.quantity;
+    if (nextQty > 50) throw new CommerceError('INVALID_QUANTITY', 'Maximum 50 portions per dish.');
     await db
       .update(cartItems)
       .set({ quantity: nextQty, unitPrice: dish.price })
@@ -508,7 +534,7 @@ export async function addToCart(
   return viewCart(db, user);
 }
 
-export async function clearCart(db: AppDatabase, user: UserRow) {
+async function clearItems(db: Tx, user: UserRow) {
   const cart = await getOrCreateCart(db, user.id);
   await db.delete(cartItems).where(eq(cartItems.cartId, cart.id));
   await db
@@ -518,7 +544,7 @@ export async function clearCart(db: AppDatabase, user: UserRow) {
   return viewCart(db, user);
 }
 
-export async function previewOrder(db: AppDatabase, user: UserRow) {
+async function preview(db: Tx, user: UserRow) {
   const cartSummary = await viewCart(db, user);
   if (!cartSummary.restaurant || cartSummary.items.length === 0) {
     throw new CommerceError('EMPTY_CART', 'Your cart is empty. Add at least one dish before previewing.', 400);
@@ -549,7 +575,7 @@ export async function previewOrder(db: AppDatabase, user: UserRow) {
   const cartHash = computeCartHash(
     user.id,
     cartSummary.restaurant.id,
-    user.address,
+    JSON.stringify([user.address, user.lat, user.lng]),
     cartSummary.items.map((i) => ({ dishId: i.dish_id, quantity: i.quantity }))
   );
   const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
@@ -593,6 +619,7 @@ export async function placeOrder(
   input: PlaceOrderInput
 ) {
   const placedOrder = await db.transaction(async (tx) => {
+    user = await lockCustomer(tx, user.id);
     const [conf] = await tx
       .select()
       .from(orderConfirmations)
@@ -660,11 +687,12 @@ export async function placeOrder(
     const currentHash = computeCartHash(
       user.id,
       cart.restaurantId,
-      user.address,
+      JSON.stringify([user.address, user.lat, user.lng]),
       rows.map(({ cartItem }) => ({ dishId: cartItem.dishId, quantity: cartItem.quantity }))
     );
 
-    if (currentHash !== conf.cartHash) {
+    const total = rows.reduce((sum, r) => sum + r.cartItem.quantity * r.dish.price, DELIVERY_FEE_INR);
+    if (currentHash !== conf.cartHash || total !== conf.totalAmount) {
       throw new CommerceError(
         'CONFIRMATION_STALE',
         'Your cart or delivery address changed since preview_order. Call preview_order again.',
@@ -698,6 +726,8 @@ export async function placeOrder(
       .where(
         and(
           eq(orderConfirmations.confirmationId, conf.confirmationId),
+          eq(orderConfirmations.userId, user.id),
+          gt(orderConfirmations.expiresAt, new Date()),
           isNull(orderConfirmations.usedAt)
         )
       )
@@ -895,7 +925,7 @@ export async function getUserPreferenceSummary(db: AppDatabase, user: UserRow) {
   const recentOrders = await db
     .select()
     .from(orders)
-    .where(eq(orders.userId, user.id))
+    .where(and(eq(orders.userId, user.id), ne(orders.status, 'CANCELLED')))
     .orderBy(desc(orders.createdAt))
     .limit(5);
 
@@ -944,7 +974,7 @@ export async function createGroupOrder(
     throw new CommerceError('RESTAURANT_CLOSED', `Restaurant "${rest.name}" is closed.`, 409);
   }
 
-  const shareCode = crypto.randomBytes(4).toString('hex').toUpperCase();
+  const shareCode = crypto.randomBytes(16).toString('hex').toUpperCase();
   const id = `grp_${crypto.randomUUID()}`;
   const [created] = await db
     .insert(groupOrders)
@@ -961,7 +991,7 @@ export async function createGroupOrder(
   return getGroupOrder(db, created.shareCode);
 }
 
-export async function getGroupOrder(db: AppDatabase, shareCode: string) {
+export async function getGroupOrder(db: Store, shareCode: string) {
   const [group] = await db
     .select()
     .from(groupOrders)
@@ -1075,39 +1105,27 @@ export async function importGroupOrderToHostCart(
   user: UserRow,
   shareCode: string
 ) {
-  const group = await getGroupOrder(db, shareCode);
-  const [rawGroup] = await db
-    .select()
-    .from(groupOrders)
-    .where(eq(groupOrders.shareCode, shareCode.trim().toUpperCase()))
-    .limit(1);
-
-  if (!rawGroup || rawGroup.hostUserId !== user.id) {
-    throw new CommerceError('FORBIDDEN', 'Only the group host can import items to their cart.', 403);
-  }
-
-  const skipped: Array<{ participant: string; dish_name: string; reason: string }> = [];
-  let first = true;
-  for (const item of group.items) {
-    try {
-      await addToCart(db, user, {
-        dish_id: item.dish_id,
-        quantity: item.quantity,
-        mode: 'add',
-        replace_cart: first,
-      });
-      first = false;
-    } catch (err) {
-      if (err instanceof CommerceError) {
-        skipped.push({
-          participant: item.participant_name,
-          dish_name: item.dish_name,
-          reason: err.message,
+  return db.transaction(async tx => {
+    user = await lockCustomer(tx, user.id);
+    const [claimed] = await tx.update(groupOrders).set({status: 'IMPORTED'}).where(and(
+      eq(groupOrders.shareCode, shareCode.trim().toUpperCase()),
+      eq(groupOrders.hostUserId, user.id),
+      eq(groupOrders.status, 'OPEN')
+    )).returning();
+    if (!claimed) throw new CommerceError('FORBIDDEN', 'Only the host can import an open group once.', 403);
+    const group = await getGroupOrder(tx, shareCode);
+    if (!group.items.length) throw new CommerceError('EMPTY_GROUP', 'No group items yet.');
+    const skipped = [];
+    for (const item of group.items) {
+      try {
+        await changeItem(tx, user, {
+          dish_id: item.dish_id, quantity: item.quantity, mode: 'add', replace_cart: false
         });
+      } catch (err) {
+        if (!(err instanceof CommerceError) || err.code === 'DIFFERENT_RESTAURANT_IN_CART') throw err;
+        skipped.push({ participant: item.participant_name, dish_name: item.dish_name, reason: err.message });
       }
     }
-  }
-
-  const cart = await viewCart(db, user);
-  return { cart, skipped };
+    return { cart: await viewCart(tx, user), skipped };
+  });
 }

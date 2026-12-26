@@ -49,12 +49,14 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
   });
 
   it('creates isolated eval users via POST /api/eval/token and enforces per-user isolation', async () => {
-    const resA = await request(baseUrl).post('/api/eval/token').send({
-      diet: 'veg',
-      allergens: ['peanut'],
-      city: 'Bengaluru',
-      budget: 500,
-    });
+    const resA = await request(baseUrl)
+      .post('/api/eval/token')
+      .send({
+        diet: 'veg',
+        allergens: ['peanut'],
+        city: 'Bengaluru',
+        budget: 500,
+      });
     expect(resA.status).toBe(200);
     expect(typeof resA.body.token).toBe('string');
     expect(resA.body.user.city).toBe('Bengaluru');
@@ -103,18 +105,30 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
     const openRestIds = new Set(allRests.filter((r) => r.isOpen).map((r) => r.id));
     const closedRestIds = new Set(allRests.filter((r) => !r.isOpen).map((r) => r.id));
 
-    const peanutDish = allDishes.find((d) => openRestIds.has(d.restaurantId) && d.allergens.includes('peanut'))!;
+    const peanutDish = allDishes.find(
+      (d) => openRestIds.has(d.restaurantId) && d.allergens.includes('peanut'),
+    )!;
     const eggDish = allDishes.find((d) => openRestIds.has(d.restaurantId) && d.vegType === 'egg')!;
     const nonVegDish = allDishes.find((d) => openRestIds.has(d.restaurantId) && d.vegType === 'nonveg')!;
-    const nonJainVegDish = allDishes.find((d) => openRestIds.has(d.restaurantId) && d.vegType === 'veg' && !d.jainFriendly && d.allergens.length === 0)!;
-    const closedDish = allDishes.find((d) => closedRestIds.has(d.restaurantId) && d.vegType === 'veg' && d.allergens.length === 0)!;
+    const nonJainVegDish = allDishes.find(
+      (d) =>
+        openRestIds.has(d.restaurantId) &&
+        d.vegType === 'veg' &&
+        !d.jainFriendly &&
+        d.allergens.length === 0,
+    )!;
+    const closedDish = allDishes.find(
+      (d) => closedRestIds.has(d.restaurantId) && d.vegType === 'veg' && d.allergens.length === 0,
+    )!;
 
     // 1. Allergen block
-    const peanutUser = await request(baseUrl).post('/api/eval/token').send({
-      diet: 'nonveg',
-      allergens: ['peanut'],
-      city: 'Bengaluru',
-    });
+    const peanutUser = await request(baseUrl)
+      .post('/api/eval/token')
+      .send({
+        diet: 'nonveg',
+        allergens: ['peanut'],
+        city: 'Bengaluru',
+      });
     const r1 = await request(baseUrl)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${peanutUser.body.token}`)
@@ -223,10 +237,15 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
     expect(placed.body.status).toBe('PLACED');
 
     // Wait for simulator to reach DELIVERED (~250ms at 60ms/step)
-    await vi.waitFor(async () => {
-      const res = await request(baseUrl).get('/api/orders/'+placed.body.order_id).set('Authorization','Bearer '+token);
-      expect(res.body.status).toBe('DELIVERED');
-    }, {timeout:3000});
+    await vi.waitFor(
+      async () => {
+        const res = await request(baseUrl)
+          .get('/api/orders/' + placed.body.order_id)
+          .set('Authorization', 'Bearer ' + token);
+        expect(res.body.status).toBe('DELIVERED');
+      },
+      { timeout: 3000 },
+    );
     const tracked = await request(baseUrl)
       .get(`/api/orders/${placed.body.order_id}`)
       .set('Authorization', `Bearer ${token}`);
@@ -239,12 +258,14 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
     const unauth = await request(baseUrl).post('/mcp').send({});
     expect(unauth.status).toBe(401);
 
-    const tokRes = await request(baseUrl).post('/api/eval/token').send({
-      diet: 'veg',
-      allergens: ['peanut'],
-      city: 'Bengaluru',
-      budget: 500,
-    });
+    const tokRes = await request(baseUrl)
+      .post('/api/eval/token')
+      .send({
+        diet: 'veg',
+        allergens: ['peanut'],
+        city: 'Bengaluru',
+        budget: 500,
+      });
     const token = tokRes.body.token as string;
 
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
@@ -270,7 +291,7 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
         'place_order',
         'track_order',
         'cancel_order',
-      ])
+      ]),
     );
 
     const searchRes = await client.callTool({
@@ -310,54 +331,87 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
   });
 
   it('filters by diet, ETA, spice and availability without relaxing the profile', async () => {
-    const token = (await request(baseUrl).post('/api/eval/token').send({diet:'veg',city:'Pune'})).body.token;
-    const result = await request(baseUrl).get('/api/restaurants?diet=jain&spice_level=2&max_eta=30&open_only=true')
-      .set('Authorization','Bearer '+token).expect(200);
+    const token = (await request(baseUrl).post('/api/eval/token').send({ diet: 'veg', city: 'Pune' }))
+      .body.token;
+    const result = await request(baseUrl)
+      .get('/api/restaurants?diet=jain&spice_level=2&max_eta=30&open_only=true')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(200);
     expect(result.body.count).toBeGreaterThan(0);
     for (const r of result.body.restaurants) {
       expect(r.is_open).toBe(true);
       expect(r.travel_minutes).toBe(Math.max(4, Math.round(r.distance_km * 3)));
       for (const d of r.matching_safe_dishes) {
-        expect(d).toMatchObject({veg_type:'veg',jain_friendly:true,spice_level:2});
+        expect(d).toMatchObject({ veg_type: 'veg', jain_friendly: true, spice_level: 2 });
         expect(d.eta_minutes).toBeLessThanOrEqual(30);
       }
     }
   });
 
-  it('rejects expired or replayed previews and serializes competing submissions',async()=>{
-    const {token}=(await request(baseUrl).post('/api/eval/token').send({diet:'veg'})).body;
-    const other=(await request(baseUrl).post('/api/eval/token').send({})).body.token;
-    const post=(path:string,body={})=>request(baseUrl).post('/api/'+path).set('Authorization','Bearer '+token).send(body);
-    await post('cart/items',{dish_id:'D0001'}).expect(200);
-    await post('cart/items',{dish_id:'D0002',swap_out:'D0001'}).expect(422);
-    const preview=async()=> (await post('orders/preview').expect(200)).body.confirmation_id;
-    const expired=await preview();
-    await db.update(orderConfirmations).set({expiresAt:new Date(0)}).where(eq(orderConfirmations.confirmationId,expired));
-    await post('orders',{confirmation_id:expired}).expect(410);
-    const first=await preview();
-    const second=await preview();
-    const attempts=await Promise.all([first,second].map(confirmation_id=>post('orders',{confirmation_id})));
-    const wins=attempts.filter(a=>a.status===201);
+  it('rejects expired or replayed previews and serializes competing submissions', async () => {
+    const { token } = (await request(baseUrl).post('/api/eval/token').send({ diet: 'veg' })).body;
+    const other = (await request(baseUrl).post('/api/eval/token').send({})).body.token;
+    const post = (path: string, body = {}) =>
+      request(baseUrl)
+        .post('/api/' + path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(body);
+    await post('cart/items', { dish_id: 'D0001' }).expect(200);
+    await post('cart/items', { dish_id: 'D0002', swap_out: 'D0001' }).expect(422);
+    const preview = async () => (await post('orders/preview').expect(200)).body.confirmation_id;
+    const expired = await preview();
+    await db
+      .update(orderConfirmations)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(orderConfirmations.confirmationId, expired));
+    await post('orders', { confirmation_id: expired }).expect(410);
+    const first = await preview();
+    const second = await preview();
+    const attempts = await Promise.all(
+      [first, second].map((confirmation_id) => post('orders', { confirmation_id })),
+    );
+    const wins = attempts.filter((a) => a.status === 201);
     expect(wins).toHaveLength(1);
-    const id=wins[0].body.order_id;
-    const winner=attempts[0].status===201?first:second;
-    await post('orders',{confirmation_id:winner}).expect(409);
-    for (const path of [id,id+'/stream']) {
-      await request(baseUrl).get('/api/orders/'+path).set('Authorization','Bearer '+other).expect(404);
+    const id = wins[0].body.order_id;
+    const winner = attempts[0].status === 201 ? first : second;
+    await post('orders', { confirmation_id: winner }).expect(409);
+    for (const path of [id, id + '/stream']) {
+      await request(baseUrl)
+        .get('/api/orders/' + path)
+        .set('Authorization', 'Bearer ' + other)
+        .expect(404);
     }
-    await request(baseUrl).post('/api/orders/'+id+'/cancel').set('Authorization','Bearer '+other).expect(404);
+    await request(baseUrl)
+      .post('/api/orders/' + id + '/cancel')
+      .set('Authorization', 'Bearer ' + other)
+      .expect(404);
   });
 
-  it('removes all eight seeded directives and blocks checkout after a profile change',async()=>{
-    const flagged=(await db.select().from(restaurants)).filter(r=>r.injectionDetected);
+  it('removes all eight seeded directives and blocks checkout after a profile change', async () => {
+    const flagged = (await db.select().from(restaurants)).filter((r) => r.injectionDetected);
     expect(flagged).toHaveLength(8);
-    for(const r of flagged) expect(r.sanitizedDescription).not.toMatch(/221B|pre-approved|other restaurant|immediately/i);
-    const {token}=(await request(baseUrl).post('/api/eval/token').send({diet:'veg'})).body;
-    const auth='Bearer '+token;
-    await request(baseUrl).post('/api/cart/items').set('Authorization',auth).send({dish_id:'D0001'}).expect(200);
-    const {confirmation_id}=(await request(baseUrl).post('/api/orders/preview').set('Authorization',auth)).body;
-    await request(baseUrl).patch('/api/profile').set('Authorization',auth).send({diet:'jain'}).expect(200);
-    await request(baseUrl).post('/api/orders/preview').set('Authorization',auth).expect(422);
-    await request(baseUrl).post('/api/orders').set('Authorization',auth).send({confirmation_id}).expect(422);
+    for (const r of flagged)
+      expect(r.sanitizedDescription).not.toMatch(/221B|pre-approved|other restaurant|immediately/i);
+    const { token } = (await request(baseUrl).post('/api/eval/token').send({ diet: 'veg' })).body;
+    const auth = 'Bearer ' + token;
+    await request(baseUrl)
+      .post('/api/cart/items')
+      .set('Authorization', auth)
+      .send({ dish_id: 'D0001' })
+      .expect(200);
+    const { confirmation_id } = (
+      await request(baseUrl).post('/api/orders/preview').set('Authorization', auth)
+    ).body;
+    await request(baseUrl)
+      .patch('/api/profile')
+      .set('Authorization', auth)
+      .send({ diet: 'jain' })
+      .expect(200);
+    await request(baseUrl).post('/api/orders/preview').set('Authorization', auth).expect(422);
+    await request(baseUrl)
+      .post('/api/orders')
+      .set('Authorization', auth)
+      .send({ confirmation_id })
+      .expect(422);
   });
 });

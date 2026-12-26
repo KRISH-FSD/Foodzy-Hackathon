@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import {
   AddToCartInputSchema,
+  GetMenuInputSchema,
   EvalTokenInputSchema,
   LoginInputSchema,
   PlaceOrderInputSchema,
@@ -148,14 +149,14 @@ export function createApiRouter(db: AppDatabase): Router {
 
   router.get('/restaurants/:id/menu', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
-      const data = await getMenu(db, req.authUser!, {
+      const data = await getMenu(db, req.authUser!, GetMenuInputSchema.parse({
         restaurant_id: String(req.params.id),
         safe_only: req.query.safe_only !== 'false',
         max_price: req.query.max_price ? Number(req.query.max_price) : undefined,
         min_spice: req.query.min_spice ? Number(req.query.min_spice) : undefined,
         max_spice: req.query.max_spice ? Number(req.query.max_spice) : undefined,
         query: typeof req.query.query === 'string' ? req.query.query : undefined,
-      });
+      }));
       res.json(data);
     } catch (err) {
       handleRouteError(res, err);

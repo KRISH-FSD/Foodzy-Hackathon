@@ -214,14 +214,12 @@ export interface AuthenticatedRequest extends Request {
 
 export async function authenticateBearerHeader(
   db: AppDatabase,
-  authHeader: string | undefined,
-  queryToken?: string
+  authHeader: string | undefined
 ): Promise<UserRow | null> {
   let token: string | undefined;
   if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
     token = authHeader.slice(7).trim();
-  } else if (queryToken) {
-    token = queryToken.trim();
+
   }
   if (!token) return null;
 
@@ -234,8 +232,7 @@ export async function authenticateBearerHeader(
 
 export function createAuthMiddleware(db: AppDatabase) {
   return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    const queryToken = req.path.endsWith('/stream') && typeof req.query.token === 'string' ? req.query.token : undefined;
-    const user = await authenticateBearerHeader(db, req.headers.authorization, queryToken);
+    const user = await authenticateBearerHeader(db, req.headers.authorization);
     if (!user) {
       res.status(401).json({
         error: 'UNAUTHORIZED',

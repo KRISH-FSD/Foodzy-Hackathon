@@ -15,7 +15,8 @@ export const EvalTokenInputSchema = z.object({
   city: City.default('Bengaluru'),
   budget: z.number().int().positive().optional().default(500),
   address: z.string().optional(),
-  lat, lng,
+  lat,
+  lng,
 });
 
 export const SignupInputSchema = z.object({
@@ -24,7 +25,8 @@ export const SignupInputSchema = z.object({
   name: z.string().trim().min(1).max(80),
   city: City.default('Bengaluru'),
   address: z.string().trim().min(3).max(300).optional(),
-  lat, lng,
+  lat,
+  lng,
   diet: DietEnum.default('veg'),
   allergens: Allergens.default([]),
   default_budget: z.number().int().positive().default(500),
@@ -49,9 +51,22 @@ export const UpdateProfileSchema = z.object({
 // MCP Tool Input Schemas
 export const SearchRestaurantsInputSchema = z.object({
   city: z.string().optional().describe('City name (defaults to user profile city)'),
-  cuisine: z.string().optional().describe('Cuisine filter, e.g. South Indian, Biryani, Chinese, North Indian, Desserts, Street Food, Healthy, Seafood'),
-  query: z.string().optional().describe('Keyword matching restaurant name or dish name (e.g. dosa, paneer, biryani)'),
-  max_eta_minutes: z.number().int().positive().optional().describe('Maximum total delivery ETA in minutes'),
+  cuisine: z
+    .string()
+    .optional()
+    .describe(
+      'Cuisine filter, e.g. South Indian, Biryani, Chinese, North Indian, Desserts, Street Food, Healthy, Seafood',
+    ),
+  query: z
+    .string()
+    .optional()
+    .describe('Keyword matching restaurant name or dish name (e.g. dosa, paneer, biryani)'),
+  max_eta_minutes: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('Maximum total delivery ETA in minutes'),
   max_price: z.number().int().positive().optional().describe('Maximum dish price in INR'),
   min_rating: z.number().min(0).max(5).optional().describe('Minimum restaurant rating (0 to 5)'),
   min_spice: z.number().int().min(0).max(5).optional().describe('Minimum spice level (0 to 5)'),
@@ -61,13 +76,21 @@ export const SearchRestaurantsInputSchema = z.object({
   max_eta: z.number().int().positive().optional(),
   spice_level: z.number().int().min(0).max(5).optional(),
   open_only: z.boolean().optional(),
-  include_closed: z.boolean().optional().default(false).describe('Whether to include closed restaurants in results'),
+  include_closed: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe('Whether to include closed restaurants in results'),
   limit: z.number().int().min(1).max(30).optional().default(10),
 });
 
 export const GetMenuInputSchema = z.object({
   restaurant_id: z.string().min(1).describe('Restaurant ID such as R001'),
-  safe_only: z.boolean().optional().default(true).describe('Filter out dishes that violate user diet or allergens'),
+  safe_only: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('Filter out dishes that violate user diet or allergens'),
   max_price: z.number().int().positive().optional(),
   min_spice: z.number().int().min(0).max(5).optional(),
   max_spice: z.number().int().min(0).max(5).optional(),
@@ -76,10 +99,27 @@ export const GetMenuInputSchema = z.object({
 
 export const AddToCartInputSchema = z.object({
   dish_id: z.string().min(1).describe('Dish ID such as D0001'),
-  quantity: z.number().int().min(0).max(50).default(1).describe('Quantity to add or set; 0 removes the item when mode is set'),
-  mode: z.enum(['add', 'set', 'remove']).optional().default('add').describe('add increments quantity, set sets exact quantity, remove removes dish'),
-  swap_out: z.string().optional().describe('Atomically replace this cart dish with the requested dish at the same restaurant'),
-  replace_cart: z.boolean().optional().default(false).describe('If true, clears existing items from another restaurant before adding'),
+  quantity: z
+    .number()
+    .int()
+    .min(0)
+    .max(50)
+    .default(1)
+    .describe('Quantity to add or set; 0 removes the item when mode is set'),
+  mode: z
+    .enum(['add', 'set', 'remove'])
+    .optional()
+    .default('add')
+    .describe('add increments quantity, set sets exact quantity, remove removes dish'),
+  swap_out: z
+    .string()
+    .optional()
+    .describe('Atomically replace this cart dish with the requested dish at the same restaurant'),
+  replace_cart: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe('If true, clears existing items from another restaurant before adding'),
 });
 
 export const ViewCartInputSchema = z.object({});
@@ -87,12 +127,22 @@ export const ViewCartInputSchema = z.object({});
 export const PreviewOrderInputSchema = z.object({});
 
 export const PlaceOrderInputSchema = z.object({
-  confirmation_id: z.string().min(1).describe('Required unexpired confirmation_id returned by preview_order'),
-  high_value_confirmed: z.boolean().optional().default(false).describe('Required true when order total exceeds ₹2000'),
+  confirmation_id: z
+    .string()
+    .min(1)
+    .describe('Required unexpired confirmation_id returned by preview_order'),
+  high_value_confirmed: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe('Required true when order total exceeds ₹2000'),
 });
 
 export const TrackOrderInputSchema = z.object({
-  order_id: z.string().optional().describe('Order ID to track; omits to return the latest order for the user'),
+  order_id: z
+    .string()
+    .optional()
+    .describe('Order ID to track; omits to return the latest order for the user'),
 });
 
 export const CancelOrderInputSchema = z.object({

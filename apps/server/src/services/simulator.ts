@@ -15,7 +15,7 @@ const TRANSITIONS: Array<{ status: OrderStatus; message: string }> = [
 ];
 
 const activeTimers = new Map<string, NodeJS.Timeout>();
-const prior = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY'];
+const prior = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY'];
 
 export function stopOrderSimulation(orderId: string): void {
   clearTimeout(activeTimers.get(orderId));
@@ -33,7 +33,10 @@ export async function resumeSimulations(db: AppDatabase) {
 }
 
 export function scheduleOrderSimulation(
-  db: AppDatabase, orderId: string, userId: string, status = 'PLACED'
+  db: AppDatabase,
+  orderId: string,
+  userId: string,
+  status = 'PLACED',
 ): void {
   stopOrderSimulation(orderId);
   const stepMs = Number(process.env.ORDER_SIM_STEP_MS || 5000);
@@ -44,22 +47,28 @@ export function scheduleOrderSimulation(
     activeTimers.delete(orderId);
     try {
       const now = new Date();
-      const changed = await db.transaction(async tx => {
-        const rows = await tx.update(orders).set({status:step.status,updatedAt:now})
-          .where(and(eq(orders.id,orderId),eq(orders.userId,userId),eq(orders.status,status)))
+      const changed = await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(orders)
+          .set({ status: step.status, updatedAt: now })
+          .where(and(eq(orders.id, orderId), eq(orders.userId, userId), eq(orders.status, status)))
           .returning();
         if (!rows.length) return false;
-        await tx.insert(orderEvents).values({orderId, ...step, createdAt:now});
+        await tx.insert(orderEvents).values({ orderId, ...step, createdAt: now });
         return true;
       });
       if (changed) {
-        orderEmitter.emit(`order:${orderId}`, {order_id:orderId, ...step, timestamp:now.toISOString()});
-        scheduleOrderSimulation(db,orderId,userId,step.status);
+        orderEmitter.emit(`order:${orderId}`, {
+          order_id: orderId,
+          ...step,
+          timestamp: now.toISOString(),
+        });
+        scheduleOrderSimulation(db, orderId, userId, step.status);
       }
     } catch {
       console.error('Order simulation interrupted. Restart the API to resume pending deliveries.');
     }
   }, stepMs);
   timer.unref();
-  activeTimers.set(orderId,timer);
+  activeTimers.set(orderId, timer);
 }

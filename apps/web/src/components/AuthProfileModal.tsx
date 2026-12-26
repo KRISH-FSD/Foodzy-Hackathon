@@ -1,346 +1,69 @@
 'use client';
 
-import { useState } from 'react';
-import { ALLERGENS, CITIES, DIETS } from '@twiggy/shared';
-import { Copy, Check, X, KeyRound } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { ALLERGENS, CITIES, getCityCentroid } from '@twiggy/shared';
+import { X, Copy } from 'lucide-react';
+import { diets, request } from '@/lib/client';
 import type { UserProfile } from '@/lib/types';
 
-interface AuthProfileModalProps {
-  mode: 'auth' | 'profile';
-  token: string | null;
-  user: UserProfile | null;
-  onClose?: () => void;
-  onAuthenticated: (token: string, user: UserProfile) => void;
-  onProfileUpdated: (user: UserProfile) => void;
+export function Dialog({ title, close, children }: {title:string; close:()=>void; children:React.ReactNode}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e=>{if(e.target===e.currentTarget) close()}}>
+    <div className="dialog-body"><div className="between mb-5"><h2>{title}</h2><button aria-label="Close" onClick={close}><X/></button></div>{children}</div>
+  </dialog>;
 }
 
-export function AuthProfileModal({
-  mode,
-  token,
-  user,
-  onClose,
-  onAuthenticated,
-  onProfileUpdated,
-}: AuthProfileModalProps) {
-  const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('demo@twiggy.in');
-  const [password, setPassword] = useState('password123');
-  const [name, setName] = useState(user?.name ?? '');
-  const [city, setCity] = useState(user?.city ?? 'Bengaluru');
-  const [address, setAddress] = useState(user?.address ?? '100 Feet Rd, Indiranagar, Bengaluru 560038');
-  const [diet, setDiet] = useState<'veg' | 'jain' | 'eggetarian' | 'nonveg'>(user?.diet ?? 'veg');
-  const [allergens, setAllergens] = useState<string[]>(user?.allergens ?? []);
-  const [budget, setBudget] = useState<number>(user?.default_budget ?? 500);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const toggleAllergen = (a: string) => {
-    setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
-  };
-
-  async function handleAuthSubmit(e: React.FormEvent) {
+export function AuthProfileModal({token,user,close,save,logout}:{
+  token:string;user:UserProfile;close:()=>void;save:(token:string,user:UserProfile)=>void;logout:()=>void;
+}) {
+  const [mode,setMode] = useState<'profile'|'login'|'signup'>('profile');
+  const [data,set] = useState({...user,name:user.email ? user.name : 'Guest'});
+  const [error,fail] = useState('');
+  const [copied,copy] = useState(false);
+  const [busy,wait] = useState(false);
+  async function submit(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
+    wait(true); fail('');
+    const {name,address,city,lat,lng,diet,allergens,default_budget} = data;
+    const details = {name,address,city,lat,lng,diet,allergens,default_budget};
+    const credentials = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const endpoint = authTab === 'login' ? '/api/auth/login' : '/api/auth/signup';
-      const payload =
-        authTab === 'login'
-          ? { email, password }
-          : {
-              email,
-              password,
-              name: name || 'Foodie',
-              city,
-              address,
-              diet,
-              allergens,
-              default_budget: budget,
-            };
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || 'Authentication failed');
-      }
-      onAuthenticated(data.token, data.user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Request failed');
-    } finally {
-      setLoading(false);
-    }
+      const answer = mode==='profile' ? await request('profile',token,details,'PATCH') :
+        await request('auth/'+mode,undefined, mode==='signup'?{...credentials,...details}:credentials);
+      save(answer.token || token, answer.user);
+    } catch (err) { fail((err as Error).message); } finally {wait(false);}
   }
-
-  async function handleProfileSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/profile', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name,
-          city,
-          address,
-          diet,
-          allergens,
-          default_budget: budget,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to update profile');
-      onProfileUpdated(data.user);
-      onClose?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save profile');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function copyToken() {
-    if (!token) return;
-    navigator.clipboard.writeText(token);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              {mode === 'auth' ? 'Welcome to Twiggy Genie' : 'Customer & Safety Profile'}
-            </h2>
-            <p className="text-xs text-slate-500">
-              {mode === 'auth'
-                ? 'Sign in or create an account with your dietary & allergen profile.'
-                : 'These rules are enforced deterministically in MCP tool code.'}
-            </p>
-          </div>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        <div className="p-6 max-h-[82vh] overflow-y-auto space-y-4">
-          {mode === 'auth' && (
-            <div className="flex rounded-xl bg-slate-100 p-1 text-sm font-medium">
-              <button
-                type="button"
-                onClick={() => setAuthTab('login')}
-                className={`flex-1 rounded-lg py-1.5 transition-colors ${
-                  authTab === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                Log In
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthTab('signup')}
-                className={`flex-1 rounded-lg py-1.5 transition-colors ${
-                  authTab === 'signup' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
-              >
-                Sign Up
-              </button>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={mode === 'auth' ? handleAuthSubmit : handleProfileSave} className="space-y-4">
-            {mode === 'auth' && (
-              <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
-                {authTab === 'login' && (
-                  <p className="text-[11px] text-slate-500">
-                    Demo user prefilled: <code className="font-mono">demo@twiggy.in</code> /{' '}
-                    <code className="font-mono">password123</code> (Veg, No Peanuts, Bengaluru)
-                  </p>
-                )}
-              </>
-            )}
-
-            {(mode === 'profile' || authTab === 'signup') && (
-              <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Aarav Sharma"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">City</label>
-                    <select
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none bg-white"
-                    >
-                      {CITIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Delivery Address
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Diet</label>
-                    <select
-                      value={diet}
-                      onChange={(e) => setDiet(e.target.value as UserProfile['diet'])}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none bg-white"
-                    >
-                      {DIETS.map((d) => (
-                        <option key={d} value={d}>
-                          {d.toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Default Budget (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={50}
-                      max={20000}
-                      value={budget}
-                      onChange={(e) => setBudget(Number(e.target.value))}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Allergens to Block Automatically
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGENS.map((a) => {
-                      const active = allergens.includes(a);
-                      return (
-                        <button
-                          key={a}
-                          type="button"
-                          onClick={() => toggleAllergen(a)}
-                          className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
-                            active
-                              ? 'border-red-500 bg-red-50 text-red-700'
-                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                          }`}
-                        >
-                          {a}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
-            >
-              {loading
-                ? 'Please wait...'
-                : mode === 'auth'
-                ? authTab === 'login'
-                  ? 'Sign In to Twiggy Genie'
-                  : 'Create Account'
-                : 'Save Profile'}
-            </button>
-          </form>
-
-          {mode === 'profile' && token && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <KeyRound className="w-3.5 h-3.5 text-orange-500" />
-                  MCP Bearer Token (for Claude / Cursor / MCP Inspector)
-                </span>
-                <button
-                  type="button"
-                  onClick={copyToken}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-medium text-slate-700 border border-slate-200 hover:bg-slate-100"
-                >
-                  {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <code className="block truncate rounded bg-white px-2 py-1 text-[11px] font-mono text-slate-500 border border-slate-200">
-                {token}
-              </code>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return <Dialog title={mode==='profile'?'Your preferences':mode==='signup'?'Create account':'Log in'} close={close}>
+    {!user.email && <div className="mb-4">
+      <p className="muted mb-3">This guest cart stays separate from your account.</p>
+      <div className="flex gap-2">{(['profile','login','signup'] as const).map((v,i)=>
+        <button key={v} className="pill" aria-pressed={mode===v} onClick={()=>{setMode(v);fail('')}}>{['Guest','Log in','Sign up'][i]}</button>)}</div>
+    </div>}
+    <form className="settings" onSubmit={submit}>
+      {mode!=='profile' && <><label>Email<input type="email" name="email" autoComplete="email" required/></label>
+        <label>Password<input type="password" name="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={6} required/></label></>}
+      {mode!=='login' && <>
+        <div className="pair"><label>Name<input required value={data.name} onChange={e=>set({...data,name:e.target.value})}/></label>
+          <label>City<select value={data.city} onChange={e=>{
+            const city=e.target.value, {defaultAddress,lat,lng}=getCityCentroid(city);
+            set({...data,city,address:defaultAddress,lat,lng});
+          }}>{CITIES.map(c=><option key={c}>{c}</option>)}</select></label></div>
+        <label>Delivery address<input required minLength={3} maxLength={300} value={data.address} onChange={e=>set({...data,address:e.target.value})}/></label>
+        <div className="pair">{(['lat','lng'] as const).map((k,i)=><label key={k}>{i?'Longitude':'Latitude'}<input type="number" required step="any" min={i?-180:-90} max={i?180:90} value={data[k]} onChange={e=>set({...data,[k]:Number(e.target.value)})}/></label>)}</div>
+        <div className="pair"><label>Diet<select value={data.diet} onChange={e=>set({...data,diet:e.target.value as UserProfile['diet']})}>{Object.entries(diets).map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></label>
+          <label>Budget (₹)<input type="number" min={1} required value={data.default_budget} onChange={e=>set({...data,default_budget:Number(e.target.value)})}/></label></div>
+        <fieldset><legend>Allergens to exclude</legend><div className="flex flex-wrap gap-2 mt-2">{ALLERGENS.map(a=>{
+          const active=data.allergens.includes(a);
+          return <button key={a} className="pill capitalize" type="button" aria-pressed={active} onClick={()=>set({...data,allergens:active?data.allergens.filter(x=>x!==a):[...data.allergens,a]})}>{a.replace('_',' ')}</button>;
+        })}</div></fieldset>
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy} className="primary">{mode==='profile'?'Save preferences':mode==='signup'?'Create account':'Sign in'}</button>
+    </form>
+    {mode==='profile' && <div className="between mt-4">
+      <button className="inline" onClick={async()=>{try{await navigator.clipboard.writeText(token);copy(true)}catch{fail('Clipboard unavailable on this connection')}}}><Copy size={16}/>{copied?'Copied':'Copy MCP token'}</button>
+      {user.email && <button className="edit" onClick={logout}>Log out</button>}
+    </div>}
+  </Dialog>;
 }

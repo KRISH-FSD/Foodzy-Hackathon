@@ -414,4 +414,22 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
       .send({ confirmation_id })
       .expect(422);
   });
+
+  it('persists explicit cart limits through edits and releases them on clear', async () => {
+    const { token } = (await request(baseUrl).post('/api/eval/token').send({ diet: 'veg' })).body;
+    const auth = 'Bearer ' + token;
+    const change = (quantity: number, max_total?: number) =>
+      request(baseUrl)
+        .post('/api/cart/items')
+        .set('Authorization', auth)
+        .send({ dish_id: 'D0001', mode: 'set', quantity, max_total });
+    await change(1, 400).expect(200);
+    const blocked = await change(2).expect(409);
+    expect(blocked.body.error).toBe('BUDGET_EXCEEDED');
+    expect((await request(baseUrl).get('/api/cart').set('Authorization', auth)).body.total_amount).toBe(
+      343,
+    );
+    await change(0).expect(200);
+    await change(2).expect(200);
+  });
 });

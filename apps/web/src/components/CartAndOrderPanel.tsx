@@ -362,6 +362,9 @@ export function CartAndOrderPanel({
             <span>Total</span>₹{cart.total_amount}
           </div>
           <p className="muted">{cart.delivery_address}</p>
+          {cart.restrictions?.max_total && (
+            <p className="muted">Cart limit ₹{cart.restrictions.max_total}</p>
+          )}
           {cart.budget_warning && (
             <p className="warning">₹{cart.total_amount - cart.budget_limit} above your budget</p>
           )}

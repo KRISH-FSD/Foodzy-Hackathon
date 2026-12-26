@@ -66,6 +66,7 @@ const DDL_STATEMENTS = [
     restaurant_id TEXT REFERENCES restaurants(id),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE carts ADD COLUMN IF NOT EXISTS restrictions JSONB NOT NULL DEFAULT '{}'::jsonb;`,
   `CREATE TABLE IF NOT EXISTS cart_items (
     id SERIAL PRIMARY KEY,
     cart_id TEXT NOT NULL REFERENCES carts(id) ON DELETE CASCADE,

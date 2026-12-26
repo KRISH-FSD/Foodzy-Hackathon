@@ -193,7 +193,15 @@ export async function runTurn(
           query,
           max_spice: mild ? item.spice_level - 1 : undefined,
         });
-        const next = menu.dishes.find((d: Dish) => !cart.items.some((i) => i.dish_id === d.id));
+        const next = menu.dishes.find(
+          (d: Dish) =>
+            !cart.items.some((i) => i.dish_id === d.id) &&
+            (!cart.restrictions.max_total ||
+              cart.total_amount - item.line_total + d.price * item.quantity <=
+                cart.restrictions.max_total) &&
+            (!cart.restrictions.diet || isDietCompatible(cart.restrictions.diet, d)) &&
+            !cart.restrictions.allergens?.some((a) => d.allergens.includes(a)),
+        );
         if (!next)
           return done('alternative', 'I couldn’t find a matching swap here. Your cart is unchanged.');
         await call('add_to_cart', { dish_id: next.id, quantity: item.quantity, swap_out: item.dish_id });
@@ -226,7 +234,8 @@ export async function runTurn(
       completionTokens: plan.usage.completionTokens,
     };
     if (!plan.actionable) return done('clarify', 'What dish or cuisine are you in the mood for?');
-    const { filters, quantity, budget, avoid } = plan;
+    const { filters, quantity, avoid } = plan;
+    const budget = plan.budget || cart.restrictions.max_total;
     if (
       cart.items.some(
         (d) =>
@@ -316,7 +325,13 @@ export async function runTurn(
       !menu.dishes.some((i: Dish) => i.id === d.id && fits(i) && i.price === d.price)
     )
       return done('blocked', 'The menu changed. Please try your search again.');
-    await call('add_to_cart', { dish_id: d.id, quantity });
+    await call('add_to_cart', {
+      dish_id: d.id,
+      quantity,
+      max_total: budget || undefined,
+      cart_diet: filters.diet,
+      exclude_allergens: avoid,
+    });
     return await preview();
   } catch (error) {
     if (error instanceof DomainError) return done('blocked', error.message);

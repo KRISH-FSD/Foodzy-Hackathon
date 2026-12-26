@@ -32,6 +32,11 @@ const cart = {
   ),
 };
 const basket = {
+  restrictions: z.object({
+    max_total: num.optional(),
+    allergens: z.array(str).optional(),
+    diet: str.optional(),
+  }),
   ...cart,
   cart_id: str,
   restaurant: store.nullable(),

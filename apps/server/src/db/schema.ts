@@ -62,6 +62,10 @@ export const carts = pgTable('carts', {
     .notNull()
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
+  restrictions: jsonb('restrictions')
+    .$type<{ max_total?: number; allergens?: string[]; diet?: string }>()
+    .notNull()
+    .default({}),
   restaurantId: text('restaurant_id').references(() => restaurants.id),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });

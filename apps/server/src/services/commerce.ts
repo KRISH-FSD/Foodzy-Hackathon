@@ -340,6 +340,7 @@ export async function viewCart(db: Store, user: UserRow) {
   if (rows.length === 0 || !cart.restaurantId) {
     return {
       cart_id: cart.id,
+      restrictions: cart.restrictions,
       restaurant: null,
       items: [],
       subtotal: 0,
@@ -384,6 +385,7 @@ export async function viewCart(db: Store, user: UserRow) {
 
   return {
     cart_id: cart.id,
+    restrictions: cart.restrictions,
     restaurant: rest
       ? {
           id: rest.id,
@@ -432,7 +434,7 @@ async function changeItem(db: Tx, user: UserRow, input: AddToCartInput) {
     if (remaining.length === 0) {
       await db
         .update(carts)
-        .set({ restaurantId: null, updatedAt: new Date() })
+        .set({ restaurantId: null, restrictions: {}, updatedAt: new Date() })
         .where(eq(carts.id, cart.id));
     }
     return viewCart(db, user);
@@ -463,6 +465,61 @@ async function changeItem(db: Tx, user: UserRow, input: AddToCartInput) {
   }
 
   const existingItems = await db.select().from(cartItems).where(eq(cartItems.cartId, cart.id));
+
+  // Evaluate the projected basket before writing anything, including in a group import.
+  const restrictions = { ...cart.restrictions };
+  if (input.max_total) restrictions.max_total = input.max_total;
+  if (input.exclude_allergens?.length) {
+    restrictions.allergens = [
+      ...new Set([...(restrictions.allergens ?? []), ...input.exclude_allergens]),
+    ];
+  }
+  if (input.cart_diet) {
+    const order = ['nonveg', 'eggetarian', 'veg', 'jain'];
+    if (order.indexOf(input.cart_diet) > order.indexOf(restrictions.diet ?? 'nonveg')) {
+      restrictions.diet = input.cart_diet;
+    }
+  }
+  const retained = existingItems.filter(
+    (i) =>
+      cart.restaurantId === rest.id &&
+      i.dishId !== input.swap_out &&
+      !(input.mode === 'set' && i.dishId === dish.id),
+  );
+  const projected = retained.reduce(
+    (total, i) => total + i.quantity * i.unitPrice,
+    DELIVERY_FEE_INR + input.quantity * dish.price,
+  );
+  if (restrictions.max_total && projected > restrictions.max_total) {
+    throw new CommerceError(
+      'BUDGET_EXCEEDED',
+      `That would cost ₹${projected}, above your ₹${restrictions.max_total} limit. Your cart is unchanged.`,
+      409,
+    );
+  }
+  if (restrictions.diet || restrictions.allergens?.length) {
+    const others = retained.length
+      ? await db
+          .select()
+          .from(dishes)
+          .where(
+            inArray(
+              dishes.id,
+              retained.map((i) => i.dishId),
+            ),
+          )
+      : [];
+    for (const candidate of [dish, ...others]) {
+      const check = checkDishSafety(
+        {
+          diet: restrictions.diet ?? user.diet,
+          allergens: restrictions.allergens ?? [],
+        },
+        toDishSafetyInput(candidate),
+      );
+      if (!check.safe) throw new CommerceError(check.violation.code, check.violation.reason, 422);
+    }
+  }
 
   if (input.swap_out) {
     if (
@@ -500,7 +557,7 @@ async function changeItem(db: Tx, user: UserRow, input: AddToCartInput) {
 
   await db
     .update(carts)
-    .set({ restaurantId: rest.id, updatedAt: new Date() })
+    .set({ restaurantId: rest.id, restrictions, updatedAt: new Date() })
     .where(eq(carts.id, cart.id));
 
   const existingItem = existingItems.find(
@@ -528,7 +585,10 @@ async function changeItem(db: Tx, user: UserRow, input: AddToCartInput) {
 async function clearItems(db: Tx, user: UserRow) {
   const cart = await getOrCreateCart(db, user.id);
   await db.delete(cartItems).where(eq(cartItems.cartId, cart.id));
-  await db.update(carts).set({ restaurantId: null, updatedAt: new Date() }).where(eq(carts.id, cart.id));
+  await db
+    .update(carts)
+    .set({ restaurantId: null, restrictions: {}, updatedAt: new Date() })
+    .where(eq(carts.id, cart.id));
   return viewCart(db, user);
 }
 
@@ -550,6 +610,11 @@ async function preview(db: Tx, user: UserRow) {
     );
   }
 
+  if (
+    cartSummary.restrictions.max_total &&
+    cartSummary.total_amount > cartSummary.restrictions.max_total
+  )
+    throw new CommerceError('BUDGET_EXCEEDED', 'The current price exceeds the cart limit.', 409);
   for (const item of cartSummary.items) {
     const safety = checkDishSafety(user, {
       id: item.dish_id,
@@ -676,7 +741,11 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
     );
 
     const total = rows.reduce((sum, r) => sum + r.cartItem.quantity * r.dish.price, DELIVERY_FEE_INR);
-    if (currentHash !== conf.cartHash || total !== conf.totalAmount) {
+    if (
+      currentHash !== conf.cartHash ||
+      total !== conf.totalAmount ||
+      (cart.restrictions.max_total && total > cart.restrictions.max_total)
+    ) {
       throw new CommerceError(
         'CONFIRMATION_STALE',
         'Your cart or delivery address changed since preview_order. Call preview_order again.',
@@ -762,7 +831,10 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
     });
 
     await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id));
-    await tx.update(carts).set({ restaurantId: null, updatedAt: now }).where(eq(carts.id, cart.id));
+    await tx
+      .update(carts)
+      .set({ restaurantId: null, restrictions: {}, updatedAt: now })
+      .where(eq(carts.id, cart.id));
 
     return {
       order_id: createdOrder.id,

@@ -111,6 +111,16 @@ export const AddToCartInputSchema = z.object({
     .optional()
     .default('add')
     .describe('add increments quantity, set sets exact quantity, remove removes dish'),
+  max_total: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('Explicit cap for this cart until cleared or replaced by a new user-specified cap'),
+  exclude_allergens: Allergens.optional().describe(
+    'Additional allergens to exclude throughout this cart',
+  ),
+  cart_diet: DietEnum.optional().describe('Extra cart restriction. Cannot relax the profile.'),
   swap_out: z
     .string()
     .optional()

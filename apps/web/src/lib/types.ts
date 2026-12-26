@@ -26,6 +26,7 @@ export interface CartItem {
 
 export interface CartState {
   cart_id: string;
+  restrictions: { max_total?: number; allergens?: string[]; diet?: string };
   restaurant: {
     id: string;
     name: string;

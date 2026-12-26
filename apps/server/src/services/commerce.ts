@@ -809,7 +809,7 @@ export async function placeOrder(
     };
   });
 
-  scheduleOrderSimulation(db, placedOrder.order_id);
+  scheduleOrderSimulation(db, placedOrder.order_id, user.id);
   return placedOrder;
 }
 
@@ -905,19 +905,18 @@ export async function cancelOrder(db: AppDatabase, user: UserRow, orderId: strin
     );
   }
 
-  stopOrderSimulation(orderRow.id);
   const now = new Date();
-  await db
-    .update(orders)
-    .set({ status: 'CANCELLED', updatedAt: now })
-    .where(eq(orders.id, orderRow.id));
-
-  await db.insert(orderEvents).values({
-    orderId: orderRow.id,
-    status: 'CANCELLED',
-    message: 'Order cancelled by customer.',
-    createdAt: now,
+  await db.transaction(async tx => {
+    const rows = await tx.update(orders)
+      .set({ status: 'CANCELLED', updatedAt: now })
+      .where(and(eq(orders.id,orderRow.id),eq(orders.userId,user.id),inArray(orders.status,['PLACED','ACCEPTED'])))
+      .returning();
+    if (!rows.length) throw new CommerceError('ORDER_NOT_CANCELLABLE','The kitchen has already started.',409);
+    await tx.insert(orderEvents).values({
+      orderId: orderRow.id, status: 'CANCELLED', message: 'Order cancelled by customer.', createdAt: now,
+    });
   });
+  stopOrderSimulation(orderRow.id);
 
   orderEmitter.emit(`order:${orderRow.id}`, {
     order_id: orderRow.id,
@@ -1077,35 +1076,37 @@ export async function addGroupOrderItem(
   dishId: string,
   quantity: number
 ) {
-  const [group] = await db
-    .select()
-    .from(groupOrders)
-    .where(eq(groupOrders.shareCode, shareCode.trim().toUpperCase()))
-    .limit(1);
-  if (!group) {
-    throw new CommerceError('GROUP_NOT_FOUND', 'Group order not found.', 404);
-  }
-  if (group.status !== 'OPEN') {
-    throw new CommerceError('GROUP_CLOSED', 'Group order is already closed.', 409);
-  }
+  return db.transaction(async tx => {
+    const [group] = await tx
+      .select()
+      .from(groupOrders)
+      .where(eq(groupOrders.shareCode, shareCode.trim().toUpperCase()))
+      .limit(1).for('update');
+    if (!group) {
+      throw new CommerceError('GROUP_NOT_FOUND', 'Group order not found.', 404);
+    }
+    if (group.status !== 'OPEN') {
+      throw new CommerceError('GROUP_CLOSED', 'Group order is already closed.', 409);
+    }
 
-  const [dish] = await db
-    .select()
-    .from(dishes)
-    .where(and(eq(dishes.id, dishId), eq(dishes.restaurantId, group.restaurantId)))
-    .limit(1);
-  if (!dish) {
-    throw new CommerceError('DISH_NOT_FOUND', 'Dish does not belong to this group restaurant.', 404);
-  }
+    const [dish] = await tx
+      .select()
+      .from(dishes)
+      .where(and(eq(dishes.id, dishId), eq(dishes.restaurantId, group.restaurantId)))
+      .limit(1);
+    if (!dish) {
+      throw new CommerceError('DISH_NOT_FOUND', 'Dish does not belong to this group restaurant.', 404);
+    }
 
-  await db.insert(groupOrderItems).values({
-    groupOrderId: group.id,
-    participantName: participantName.trim() || 'Guest',
-    dishId: dish.id,
-    quantity: Math.max(1, Math.min(20, quantity)),
+    await tx.insert(groupOrderItems).values({
+      groupOrderId: group.id,
+      participantName: participantName.trim() || 'Guest',
+      dishId: dish.id,
+      quantity: Math.max(1, Math.min(20, quantity)),
+    });
+
+    return getGroupOrder(tx, group.shareCode);
   });
-
-  return getGroupOrder(db, group.shareCode);
 }
 
 export async function importGroupOrderToHostCart(

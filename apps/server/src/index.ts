@@ -1,3 +1,4 @@
+import { resumeSimulations } from './services/simulator.js';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { initDatabase, seedDatabase } from './db/index.js';
@@ -15,6 +16,7 @@ async function main() {
   const seeded = await seedDatabase(db);
 
 
+  await resumeSimulations(db);
   const app = createApp(db);
   app.listen(port, '0.0.0.0', () => {
     console.log(

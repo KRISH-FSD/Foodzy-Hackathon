@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { OrderStatus } from '@twiggy/shared';
 import type { AppDatabase } from '../db/index.js';
 import { orderEvents, orders } from '../db/schema.js';
@@ -14,79 +14,52 @@ const TRANSITIONS: Array<{ status: OrderStatus; message: string }> = [
   { status: 'DELIVERED', message: 'Order delivered! Enjoy your meal.' },
 ];
 
-const activeTimers = new Map<string, NodeJS.Timeout[]>();
+const activeTimers = new Map<string, NodeJS.Timeout>();
+const prior = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY'];
 
 export function stopOrderSimulation(orderId: string): void {
-  const timers = activeTimers.get(orderId);
-  if (timers) {
-    for (const timer of timers) {
-      clearTimeout(timer);
-    }
-    activeTimers.delete(orderId);
-  }
+  clearTimeout(activeTimers.get(orderId));
+  activeTimers.delete(orderId);
 }
 
 export function clearAllSimulators(): void {
-  for (const orderId of activeTimers.keys()) {
-    stopOrderSimulation(orderId);
-  }
+  for (const id of activeTimers.keys()) stopOrderSimulation(id);
+}
+
+export async function resumeSimulations(db: AppDatabase) {
+  // Internal worker discovery only. All subsequent transitions include the owner.
+  const active = await db.select().from(orders).where(inArray(orders.status, prior));
+  for (const row of active) scheduleOrderSimulation(db, row.id, row.userId, row.status);
 }
 
 export function scheduleOrderSimulation(
-  db: AppDatabase,
-  orderId: string,
-  stepMs: number = Number(process.env.ORDER_SIM_STEP_MS || 5000)
+  db: AppDatabase, orderId: string, userId: string, status = 'PLACED'
 ): void {
   stopOrderSimulation(orderId);
-  if (stepMs <= 0) return;
+  const stepMs = Number(process.env.ORDER_SIM_STEP_MS || 5000);
+  const step = TRANSITIONS[prior.indexOf(status)];
+  if (!step || !(stepMs > 0)) return;
 
-  const timers: NodeJS.Timeout[] = [];
-
-  TRANSITIONS.forEach((step, idx) => {
-    const timer = setTimeout(async () => {
-      try {
-        const [current] = await db
-          .select()
-          .from(orders)
-          .where(eq(orders.id, orderId))
-          .limit(1);
-
-        if (!current || current.status === 'CANCELLED' || current.status === 'DELIVERED') {
-          stopOrderSimulation(orderId);
-          return;
-        }
-
-        const now = new Date();
-        await db
-          .update(orders)
-          .set({ status: step.status, updatedAt: now })
-          .where(eq(orders.id, orderId));
-
-        await db.insert(orderEvents).values({
-          orderId,
-          status: step.status,
-          message: step.message,
-          createdAt: now,
-        });
-
-        orderEmitter.emit(`order:${orderId}`, {
-          order_id: orderId,
-          status: step.status,
-          message: step.message,
-          timestamp: now.toISOString(),
-        });
-
-        if (step.status === 'DELIVERED') {
-          stopOrderSimulation(orderId);
-        }
-      } catch {
-        // Ignore errors if DB closed during test teardown
+  const timer = setTimeout(async () => {
+    activeTimers.delete(orderId);
+    try {
+      const now = new Date();
+      const changed = await db.transaction(async tx => {
+        const rows = await tx.update(orders).set({status:step.status,updatedAt:now})
+          .where(and(eq(orders.id,orderId),eq(orders.userId,userId),eq(orders.status,status)))
+          .returning();
+        if (!rows.length) return false;
+        await tx.insert(orderEvents).values({orderId, ...step, createdAt:now});
+        return true;
+      });
+      if (changed) {
+        orderEmitter.emit(`order:${orderId}`, {order_id:orderId, ...step, timestamp:now.toISOString()});
+        scheduleOrderSimulation(db,orderId,userId,step.status);
       }
-    }, stepMs * (idx + 1));
-
-    timer.unref?.();
-    timers.push(timer);
-  });
-
-  activeTimers.set(orderId, timers);
+    } catch {
+      console.error('Order simulation interrupted. Restart the API to resume pending deliveries.');
+    }
+  }, stepMs);
+  timer.unref();
+  activeTimers.set(orderId,timer);
 }

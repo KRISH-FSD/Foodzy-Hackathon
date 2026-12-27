@@ -11,14 +11,14 @@ async function main() {
   if (process.env.NODE_ENV === 'production' && (process.env.JWT_SECRET?.length ?? 0) < 32) {
     throw new Error('Set JWT_SECRET to a random value of at least 32 characters.');
   }
-  const port = Number(process.env.PORT || 4000);
+  const port = Number(process.env.API_PORT || process.env.PORT || 4000);
   const db = await initDatabase();
   const seeded = await seedDatabase(db);
 
 
   await resumeSimulations(db);
   const app = createApp(db);
-  app.listen(port, '0.0.0.0', () => {
+  app.listen(port, process.env.API_HOST || '0.0.0.0', () => {
     console.log(
       `[twiggy-server] Running on http://localhost:${port} | Seeded ${seeded.restaurants} restaurants & ${seeded.dishes} dishes`
     );

@@ -4,6 +4,10 @@ Order from a six-city Indian food catalog through a streaming web assistant or a
 
 [Challenge](PROBLEM_STATEMENT.md) · [System design](ARCHITECTURE.md) · [Agent rules](AGENTS.md) · [Dataset](data/README.md)
 
+## Deploy on Render
+
+[Deploy the Blueprint](https://render.com/deploy?repo=https://github.com/KRISH-FSD/Foodzy-Hackathon) from main. It creates a Docker web service and a private PostgreSQL database, generates the signing secret and uses the local intent engine. Next.js serves the public port and forwards API and MCP requests to Express on loopback. Check `/api/health` before running the walkthrough. The free database expires after 30 days. Choose persistent hosting before using it for long-lived data.
+
 ## Run locally
 
 Use Node.js 24 and npm from the repository root.

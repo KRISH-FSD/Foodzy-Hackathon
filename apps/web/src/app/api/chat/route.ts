@@ -1,7 +1,26 @@
 import { createDataStreamResponse, formatDataStreamPart } from 'ai';
 import { createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { prepareRequest, localizedReply } from '@/lib/indic';
+import { resolveLanguageModelCandidates } from '@/lib/genie-agent';
 import { runTurn, type Pending } from '@/lib/turn';
+
+export function GET() {
+  const mode = (process.env.LLM_PROVIDER || 'local').trim().toLowerCase();
+  const candidates = resolveLanguageModelCandidates().map((c) => ({
+    provider: c.provider,
+    model: c.modelName,
+  }));
+  return Response.json(
+    {
+      llm_mode: mode,
+      active_cloud_provider: mode === 'local' ? null : (candidates[0] ?? null),
+      configured_providers: candidates,
+      sarvam_speech_enabled: Boolean((process.env.SARVAM_API_KEY || '').trim()),
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
+}
 
 export const maxDuration = 60;
 const backend = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
@@ -12,6 +31,7 @@ const sign = (id: string, state: Pending) =>
     .digest('base64url');
 
 const input = z.object({
+  language: z.string().max(16).optional(),
   messages: z
     .array(
       z.object({
@@ -63,11 +83,12 @@ export async function POST(req: Request) {
       : undefined;
   return createDataStreamResponse({
     async execute(stream) {
+      const {lang, words, message}=await prepareRequest(last.content,data.data.language);
       const reply = await runTurn(
         backend,
         token,
         user,
-        last.content,
+        message,
         pending,
         (event) => {
           if (event.result === undefined)
@@ -85,7 +106,8 @@ export async function POST(req: Request) {
         },
         recent,
       );
-      for (const chunk of reply.text.match(/\S+\s*/g) || []) {
+      const answer=localizedReply(reply.text,reply.kind,lang,words);
+      for (const chunk of answer.match(/\S+\s*/g) || []) {
         if (req.signal.aborted) return;
         stream.write(formatDataStreamPart('text', chunk));
         await new Promise((resolve) => setTimeout(resolve, 14));

@@ -27,32 +27,64 @@ export interface PreferenceMemorySummary {
   }>;
 }
 
-export function resolveLanguageModel(): { model: LanguageModelV1; provider: string; modelName: string } {
-  const preferred = (process.env.LLM_PROVIDER || '').toLowerCase();
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  const groqKey = process.env.GROQ_API_KEY;
-  const openrouterKey = process.env.OPENROUTER_API_KEY;
+export type CloudProviderName = 'gemini' | 'groq' | 'openrouter';
 
-  if ((preferred === 'gemini' || !preferred) && geminiKey) {
-    const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+export interface ResolvedModel {
+  model: LanguageModelV1;
+  provider: CloudProviderName;
+  modelName: string;
+}
+
+function buildProviderModel(provider: CloudProviderName): ResolvedModel | null {
+  const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '').trim();
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+
+  if (provider === 'gemini' && geminiKey) {
+    const modelName = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
     const google = createGoogleGenerativeAI({ apiKey: geminiKey });
     return { model: google(modelName), provider: 'gemini', modelName };
   }
 
-  if ((preferred === 'groq' || !preferred) && groqKey) {
-    const modelName = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+  if (provider === 'groq' && groqKey) {
+    const modelName = (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim();
     const groq = createGroq({ apiKey: groqKey });
     return { model: groq(modelName), provider: 'groq', modelName };
   }
 
-  if ((preferred === 'openrouter' || !preferred) && openrouterKey) {
-    const modelName = process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash';
+  if (provider === 'openrouter' && openrouterKey) {
+    const modelName = (process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash').trim();
     const openrouter = createOpenAICompatible({
       name: 'openrouter',
       baseURL: 'https://openrouter.ai/api/v1',
       apiKey: openrouterKey,
     });
     return { model: openrouter(modelName), provider: 'openrouter', modelName };
+  }
+
+  return null;
+}
+
+export function resolveLanguageModelCandidates(): ResolvedModel[] {
+  const preferred = (process.env.LLM_PROVIDER || '').trim().toLowerCase();
+  const all: CloudProviderName[] = ['gemini', 'groq', 'openrouter'];
+  const ordered: CloudProviderName[] =
+    preferred === 'gemini' || preferred === 'groq' || preferred === 'openrouter'
+      ? [preferred, ...all.filter((p) => p !== preferred)]
+      : all;
+
+  const candidates: ResolvedModel[] = [];
+  for (const name of ordered) {
+    const resolved = buildProviderModel(name);
+    if (resolved) candidates.push(resolved);
+  }
+  return candidates;
+}
+
+export function resolveLanguageModel(): ResolvedModel {
+  const candidates = resolveLanguageModelCandidates();
+  if (candidates.length > 0) {
+    return candidates[0];
   }
 
   throw new Error(

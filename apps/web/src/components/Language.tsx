@@ -4,7 +4,7 @@ import {createContext,useContext,useEffect,useMemo,useState} from 'react';
 import {Languages} from 'lucide-react';
 import {languages,Locale,Lexicon,localeOf,dictionary,translator} from '@/lib/language';
 
-const Language = createContext({lang:'en' as Locale,t:translator({}),select:(_code:Locale)=>{}});
+const Language = createContext({lang:'en' as Locale,words:{} as Lexicon,t:translator({}),select:(_code:Locale)=>{}});
 export const useLanguage = () => useContext(Language);
 
 export function LanguageProvider({children}:{children:React.ReactNode}) {
@@ -22,7 +22,7 @@ export function LanguageProvider({children}:{children:React.ReactNode}) {
    }).catch(()=>select('en'));
    return ()=>{active=false};
  },[wanted]);
- const value=useMemo(()=>({lang:pack.lang,t:translator(pack.words),select}),[pack]);
+ const value=useMemo(()=>({lang:pack.lang,words:pack.words,t:translator(pack.words),select}),[pack]);
  return <Language.Provider value={value}>{children}</Language.Provider>;
 }
 

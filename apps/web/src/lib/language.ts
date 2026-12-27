@@ -8,17 +8,18 @@ export function speechCode(code:Locale) {
   return code.split('-')[0]+'-IN';
 }
 const cache = new Map<string,Promise<Lexicon>>();
+const english:Lexicon={};
 export function dictionary(lang:Locale):Promise<Lexicon> {
-  if(lang==='en')return Promise.resolve({});
+  if(lang==='en')return Promise.resolve(english);
   if(!cache.has(lang))cache.set(lang,import(`./locales/${lang}.json`).then(m=>m.default));
   return cache.get(lang)!;
 }
 export function translator(words:Lexicon) {
  return (key:string) => {
    if(!key || key==='x')return key;
-   if(words[key]) return words[key];
+   if(Object.hasOwn(words,key))return words[key];
    const base=key.split(' (')[0];
-   if(words[base])return words[base]+key.slice(base.length);
+   if(Object.hasOwn(words,base))return words[base]+key.slice(base.length);
    const alias:Record<string,string>={veg:'Vegetarian',nonveg:'Non-vegetarian',egg:'Egg',jain:'Jain',tree_nut:'Tree nut'};
    return words[alias[key] || key.charAt(0).toUpperCase()+key.slice(1)] || key;
  };

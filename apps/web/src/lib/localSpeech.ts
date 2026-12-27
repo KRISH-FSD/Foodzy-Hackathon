@@ -7,6 +7,7 @@ type Callbacks = {
   error: (reason: string) => void;
 };
 let decoder: Worker | undefined;
+let usingHindi = false;
 let session = 0;
 let idle: number | undefined;
 let cpuMs = 0;
@@ -105,7 +106,14 @@ export function localSpeech(language: string, ui: Callbacks) {
     vad.postMessage('init');
   }
   try {
-    ui.status('Loading Whisper · ~115 MB on first use');
+    const specialist = language === 'hi';
+    if (usingHindi !== specialist) {
+      decoder?.terminate();
+      decoder = undefined;
+      usingHindi = specialist;
+      cpuMs = 0;
+    }
+    ui.status(decoder ? 'Connecting…' : specialist ? 'Loading Whisper · ~100 MB on first use' : 'Loading Whisper · ~115 MB on first use');
     arm(180000, unavailable);
     decoder ??= new Worker('/speech/whisper.js', {type:'module'});
     decoder.onerror = () => fail(unavailable, true);
@@ -127,7 +135,7 @@ export function localSpeech(language: string, ui: Callbacks) {
       const unclear = /\b(?:muj\w*|enakku)\s+(?:to|tu|too)\b|\d[-–]\d[-–]\d/iu.test(data.text);
       ui.result(data.text, truncated || unclear || data.incomplete);
     };
-    decoder.postMessage({type:'init', id});
+    decoder.postMessage({type:'init', id, specialist});
   } catch {
     fail(unavailable, true);
   }

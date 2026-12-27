@@ -15,7 +15,7 @@ const exact:Record<string,string>={
  'ऑर्डर रद्द करो':'cancel order','ஆர்டரை ரத்து செய்':'cancel order','order cancel karo':'cancel order','order cancel pannu':'cancel order',
 };
 const vocabulary:Record<string,string>={
- 'masala dosa':'मसाला डोसा|मसाला डोसे|மசாலா தோசை|மசாலா தோசி|மசாலா தோசா|மசாலா தோசம்|मसाला दोसा|मसाला दोसे|masala dosai|masala dosas',
+ 'masala dosa':'मसाला डोसा|मसाला डोसे|மசாலா தோசை|மசாலா தோசி|மசாலா தோசா|மசாலா தோசம்|मसाला दोसा|मसाला दोसे|masala do sa|masala do se|masala dosai|masala dosas',
  dosa:'दोसा|डोसा|डोसे|दोसे|தோசை|தோசைகள்|தோச|dosai|thosai|ദോശ|ದೋಸೆ|దోశ|দোসা|ઢોસા',
  idli:'इडली|இட்லி|இட்லிகள்|idly|இட்லீ', biryani:'बिरयानी|बिरयानी|பிரியாணி|பிரியானி|biriyani|briyani|బిర్యానీ|বিরিয়ানি',
  paneer:'पनीर|பனீர்|பன்னீர்', chicken:'चिकन|சிக்கன்|கோழி', rice:'चावल|சாதம்',

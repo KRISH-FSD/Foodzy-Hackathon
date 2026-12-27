@@ -17,6 +17,8 @@ test('speech variants preserve the requested dish and explicit count',async()=>{
  for (const [lang,text] of [
    ['ta','எனக்கு இரண்டு மசாலா தோசி வேண்டும்.'],
    ['hi','मुझे दो मसाला दोसे चाहिए।'],
+   ['hi','mujhe do masala do se chahiye'],
+   ['hi','mujhe do masala do sa order karna hai'],
    ['hi-Latn','Mujhe 2 masala dosa order karna hai'],
    ['ta-Latn','எனக்கு two masala dosa order பண்ணுங்க'],
    ['en','Please order two masala dosas.'],

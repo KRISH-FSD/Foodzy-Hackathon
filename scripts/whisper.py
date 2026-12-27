@@ -45,5 +45,5 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert not errors, errors
     assert not any(m=='POST' and '/api/speech' in url for m,url in requests)
-    assert len([url for _,url in requests if url.endswith('encoder_model_quantized.onnx')]) == 1
+    assert len([url for _,url in requests if url.endswith('encoder_model_quantized.onnx')]) == 2
     browser.close()

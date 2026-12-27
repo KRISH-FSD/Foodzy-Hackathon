@@ -13,10 +13,6 @@ const nextConfig: NextConfig = {
       { source: '/speech/assets/:path*', headers: [
         { key: 'Cache-Control', value: 'public, max-age=86400, must-revalidate' },
       ] },
-      { source: '/:path*', headers: [
-        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-        { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
-      ] },
     ];
   },
   async rewrites() {

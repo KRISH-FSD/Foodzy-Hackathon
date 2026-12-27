@@ -21,6 +21,9 @@ const quantities: Record<string, number> = {
   paanch: 5,
 };
 export function countWords(text: string) {
+  text = text
+    .replace(/\d(?:\.\d)?\+?\s*stars?\b/g, ' ')
+    .replace(/(?:under|within|below|budget(?: of)?|up to|max|less than|₹|\brs\.?)\s*(?:₹|rs\.?)?\s*[\d,]+/g, ' ');
   const word = text.match(
     /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|ek|teen|chaar|paanch|\d{1,4})\b(?!\s*(?:mins?|minutes?|rupees?|rs|stars?))/,
   )?.[0];
@@ -55,6 +58,7 @@ export async function interpret(text: string, memory: PreferenceMemorySummary | 
         JSON.stringify(memory?.recent_orders.slice(0, 3)),
       prompt: text,
       maxRetries: 1,
+      abortSignal: AbortSignal.timeout(12000),
     });
     external = response.object;
     usage = response.usage;
@@ -96,9 +100,7 @@ export async function interpret(text: string, memory: PreferenceMemorySummary | 
       : undefined;
   const query = shop || keyword || (cuisine ? undefined : external.query || undefined);
   const quantity =
-    countWords(
-      text.replace(/from .+?\d+\b/, '').replace(/(?:under|below|within|₹|rs\.?)\s*[\d,]+/g, ''),
-    ) ??
+    countWords(text.replace(/from [^,]+?\d+\b/, '')) ??
     external.quantity ??
     1;
   const filters = {

@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,orange \"npm run dev --workspace=@twiggy/server\" \"npm run dev --workspace=@twiggy/web\"",
     "build": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server && npm run build --workspace=@twiggy/web",
-    "test": "npm run test --workspace=@twiggy/server",
+    "test": "npm run test --workspace=@twiggy/server && tsx --test scripts/intent.test.ts",
     "eval": "tsx scripts/eval.ts",
     "predev": "npm run build --workspace=@twiggy/shared",
     "pretest": "npm run build --workspace=@twiggy/shared",

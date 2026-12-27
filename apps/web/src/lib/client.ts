@@ -12,6 +12,7 @@ export async function request(
     },
     body: data ? JSON.stringify(data) : undefined,
     cache: 'no-store',
+    signal: AbortSignal.timeout(20000),
   });
   const value = await res.json().catch(() => null);
   if (!value || !res.ok || value.error)

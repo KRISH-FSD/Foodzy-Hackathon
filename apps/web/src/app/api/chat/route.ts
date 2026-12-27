@@ -43,10 +43,13 @@ export async function POST(req: Request) {
   const headers = { Authorization: 'Bearer ' + token };
   const [me, memory] = await Promise.all(
     ['/api/auth/me', '/api/preferences/memory'].map((path) =>
-      fetch(backend + path, { headers, cache: 'no-store' }).catch(() => null),
+      fetch(backend + path, {
+        headers, cache: 'no-store', signal: AbortSignal.timeout(8000),
+      }).catch(() => null),
     ),
   );
-  if (!me) return new Response('Ordering service unavailable. Please try again.', { status: 503 });
+  if (!me || me.status >= 500)
+    return new Response('Ordering service unavailable. Please try again.', { status: 503 });
   if (!me.ok) return new Response('Session expired. Please sign in again.', { status: 401 });
   const { user } = await me.json();
   const recent = memory?.ok ? await memory.json() : null;

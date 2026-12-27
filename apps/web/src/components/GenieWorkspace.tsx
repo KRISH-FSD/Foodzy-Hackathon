@@ -29,10 +29,26 @@ type Session = { token: string; user: UserProfile };
 const key = 'twiggy_token';
 const terminal = ['DELIVERED', 'CANCELLED'];
 
-async function restore() {
+async function restore(signal: AbortSignal) {
+  // Next may start before the API finishes seeding. Retry only a read,
+  // never guest creation, cart edits or checkout.
+  for (const delay of [0, 500, 1000, 2000, 4000, 6000, 8000]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    signal.throwIfAborted();
+    const health = await fetch('/api/health', {
+      cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    }).catch(() => null);
+    if (health?.ok) break;
+    if (delay === 8000) throw Error('API unavailable');
+  }
+  signal.throwIfAborted();
   const token = localStorage.getItem(key);
   if (token) {
-    const res = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+    const res = await fetch('/api/auth/me', {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    });
     if (res.ok) return { token, user: (await res.json()).user };
     if (res.status !== 401) throw Error('Session unavailable');
   }
@@ -41,6 +57,7 @@ async function restore() {
     diet: 'veg',
     allergens: ['peanut'],
   });
+  signal.throwIfAborted();
   localStorage.setItem(key, guest.token);
   return guest;
 }
@@ -50,14 +67,19 @@ export function GenieWorkspace() {
   const [error, fail] = useState(false);
   const [version, reset] = useState(0);
   useEffect(() => {
-    let alive = true;
+    let pending: AbortController | undefined;
     const sync = () => {
-      if (alive)
-        restore()
-          .then((s) => {
-            if (alive) set(s);
-          })
-          .catch(() => fail(true));
+      pending?.abort();
+      pending = new AbortController();
+      const { signal } = pending;
+      fail(false);
+      restore(signal)
+        .then((s) => {
+          if (!signal.aborted) set(s);
+        })
+        .catch(() => {
+          if (!signal.aborted) fail(true);
+        });
     };
     const timer = setTimeout(sync, 0);
     function changed(e: StorageEvent) {
@@ -68,7 +90,7 @@ export function GenieWorkspace() {
     }
     window.addEventListener('storage', changed);
     return () => {
-      alive = false;
+      pending?.abort();
       clearTimeout(timer);
       window.removeEventListener('storage', changed);
     };

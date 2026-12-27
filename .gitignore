@@ -1,4 +1,5 @@
 apps/web/public/vision/
+apps/web/public/speech/assets/
 node_modules/
 .next/
 dist/

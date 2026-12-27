@@ -20,6 +20,7 @@
     "@twiggy/shared": "*",
     "ai": "^4.3.6",
     "dotenv": "^16.6.1",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.487.0",
     "next": "^15.2.4",
     "onnxruntime-web": "^1.22.0",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^22.14.0",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

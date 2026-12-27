@@ -251,6 +251,11 @@ describe('Twiggy Genie Commerce + Guardrails + MCP', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(tracked.status).toBe(200);
     expect(tracked.body.status).toBe('DELIVERED');
+    const list = await request(baseUrl).get('/api/orders').set('Authorization', 'Bearer ' + token);
+    const route = list.body.orders.find((o: {order_id: string}) => o.order_id === placed.body.order_id).route;
+    expect(route.pickup).toHaveLength(2);
+    expect(route.drop).toHaveLength(2);
+    expect(route.stepMs).toBe(60);
   });
 
   it('connects a real MCP SDK StreamableHTTP client to /mcp with bearer auth and completes an order', async () => {

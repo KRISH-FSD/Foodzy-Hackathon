@@ -54,6 +54,7 @@ export interface OrderPreview {
 }
 
 export interface OrderDetail {
+  route?: {pickup: [number, number]; drop: [number, number]; stepMs: number} | null;
   order_id: string;
   restaurant_id: string;
   restaurant_name: string;

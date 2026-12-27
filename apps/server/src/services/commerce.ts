@@ -805,6 +805,7 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
         deliveryFee: conf.deliveryFee,
         totalAmount: conf.totalAmount,
         deliveryAddress: user.address,
+        route: { pickup: [rest.lat, rest.lng], drop: [user.lat, user.lng] },
         etaMinutes: conf.etaMinutes,
         createdAt: now,
         updatedAt: now,
@@ -924,7 +925,12 @@ export async function listOrders(db: AppDatabase, user: UserRow) {
     .orderBy(desc(orders.createdAt))
     .limit(20);
 
-  return Promise.all(userOrders.map((o) => trackOrder(db, user, o.id)));
+  // Preserve the checkout destination even if the profile changes. Coordinates
+  // stay in the authenticated order list and out of assistant tool traces.
+  return Promise.all(userOrders.map(async (o) => ({
+    ...await trackOrder(db, user, o.id),
+    route: o.route && { ...o.route, stepMs: Number(process.env.ORDER_SIM_STEP_MS || 5000) },
+  })));
 }
 
 export async function cancelOrder(db: AppDatabase, user: UserRow, orderId: string) {

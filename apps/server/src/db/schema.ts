@@ -114,6 +114,7 @@ export const orders = pgTable('orders', {
   subtotal: integer('subtotal').notNull(),
   deliveryFee: integer('delivery_fee').notNull(),
   totalAmount: integer('total_amount').notNull(),
+  route: jsonb('route').$type<{ pickup: [number, number]; drop: [number, number] }>(),
   deliveryAddress: text('delivery_address').notNull(),
   etaMinutes: integer('eta_minutes').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),

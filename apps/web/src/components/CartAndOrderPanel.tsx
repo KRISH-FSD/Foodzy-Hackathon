@@ -18,6 +18,7 @@ import {
 import { CUISINES } from '@twiggy/shared';
 import { diets, request, tool } from '@/lib/client';
 import type { CartState, OrderDetail, UserProfile } from '@/lib/types';
+import { DeliveryMap } from './DeliveryMap';
 import { Dialog } from './AuthProfileModal';
 
 type Dish = {
@@ -223,6 +224,7 @@ export function Tracker({ order, cancel }: { order: OrderDetail; cancel: () => v
         </div>
       )}
       {order.events.at(-1)?.message}
+      <DeliveryMap order={order} />
     </section>
   );
 }

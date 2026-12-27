@@ -4,13 +4,17 @@ type Recognition = {
   lang: string;
   start(): void;
   abort(): void;
-  onresult(event: {results: {transcript: string}[][]}): void;
-  onerror(event: {error: string}): void;
+  onresult(event: { results: { transcript: string }[][] }): void;
+  onerror(event: { error: string }): void;
   onend(): void;
 };
 
-export function useConversation(fail: (message: string) => void, draft: (text: string) => void,
-  send: (text: string) => void, paused: boolean) {
+export function useConversation(
+  fail: (message: string) => void,
+  draft: (text: string) => void,
+  send: (text: string) => void,
+  paused: boolean,
+) {
   const [mode, setMode] = useState<'off' | 'dictate' | 'live'>('off');
   const [talking, setTalking] = useState(false);
   const [listening, setListening] = useState(false);
@@ -39,7 +43,9 @@ export function useConversation(fail: (message: string) => void, draft: (text: s
     window.speechSynthesis.speak(line);
   }
   useEffect(() => {
-    const hide = () => { if (document.hidden) stop(); };
+    const hide = () => {
+      if (document.hidden) stop();
+    };
     document.addEventListener('visibilitychange', hide);
     return () => {
       document.removeEventListener('visibilitychange', hide);
@@ -77,13 +83,19 @@ export function useConversation(fail: (message: string) => void, draft: (text: s
         setMode('off');
       } else dispatch.current(text);
     };
-    mic.onerror = ({error}) => end(error === 'not-allowed'
-      ? 'Allow microphone access to talk to Genie.' : 'Voice stopped. Check your microphone or type here.');
+    mic.onerror = ({ error }) =>
+      end(
+        error === 'not-allowed'
+          ? 'Allow microphone access to talk to Genie.'
+          : 'Voice stopped. Check your microphone or type here.',
+      );
     mic.onend = () => end('No speech detected. Start voice again when ready.');
     try {
       mic.start();
       setListening(true);
-    } catch { end('Could not start voice. Check microphone access.'); }
+    } catch {
+      end('Could not start voice. Check microphone access.');
+    }
     return () => {
       active = false;
       setListening(false);

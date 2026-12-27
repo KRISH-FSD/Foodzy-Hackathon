@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversation } from './useConversation';
+import { DeliveryMap } from './DeliveryMap';
 import { PhotoSearch } from './PhotoSearch';
 import { FoodCards } from './FoodCards';
 import { GenieFace } from './GenieFace';
@@ -150,6 +151,8 @@ function Workspace({
   const [speaking, speak] = useState(false);
   const [invalid, invalidate] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const [mappedId, mapOrder] = useState<string>();
+  const mapped = history.find((o) => o.order_id === mappedId);
   const active = history.find((o) => !terminal.includes(o.status)) || history[0];
   const usual = history.find((o) => o.status !== 'CANCELLED');
   const count = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
@@ -226,13 +229,11 @@ function Workspace({
     api: '/api/chat',
     headers: { Authorization: 'Bearer ' + token },
     experimental_prepareRequestBody: ({ messages }) => ({
-      messages: messages
-        .slice(-2)
-        .map(({ role, content, annotations }) => ({
-          role,
-          content,
-          annotations: invalid ? undefined : annotations,
-        })),
+      messages: messages.slice(-2).map(({ role, content, annotations }) => ({
+        role,
+        content,
+        annotations: invalid ? undefined : annotations,
+      })),
     }),
     onFinish: async (msg) => {
       invalidate(false);
@@ -287,16 +288,27 @@ function Workspace({
       wait(false);
     }
   }
-  const voice = useConversation(fail, setInput, (text) => {
-    if (ticket?.state && /^(yes|confirm|place|order it|haan|ha)\b/i.test(text)) {
-      voice.stop();
-      setInput(text);
-      fail('Check the total and tap Confirm or send your reply.');
-    } else send(text);
-  }, busy || !!modal || drawer);
+  const voice = useConversation(
+    fail,
+    setInput,
+    (text) => {
+      if (ticket?.state && /^(yes|confirm|place|order it|haan|ha)\b/i.test(text)) {
+        voice.stop();
+        setInput(text);
+        fail('Check the total and tap Confirm or send your reply.');
+      } else send(text);
+    },
+    busy || !!modal || drawer,
+  );
   const { listening, talking } = voice;
   const face = talking ? 'speaking' : listening ? 'listening' : busy ? 'thinking' : 'ready';
-  const tracker = active && <Tracker order={active} cancel={cancel} />;
+  function openMap(id: string) {
+    voice.stop();
+    mapOrder(id);
+  }
+  const tracker = active && (
+    <Tracker order={active} cancel={cancel} map={() => openMap(active.order_id)} />
+  );
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
       hour: '2-digit',
@@ -384,7 +396,10 @@ function Workspace({
                 ))}
               </div>
               <div className="quick">
-                <button onClick={() => send('Suggest lunch under ₹500')}><Sparkle size={16}/>Show picks</button>
+                <button onClick={() => send('Suggest lunch under ₹500')}>
+                  <Sparkle size={16} />
+                  Show picks
+                </button>
                 <button onClick={() => send('A ' + meal + ' under ₹300')}>
                   <Leaf color="#488b22" />
                   Under ₹300
@@ -420,13 +435,22 @@ function Workspace({
                       <ToolCallTrace key={i} invocation={part.toolInvocation} />
                     ) : null,
                   )}
-                  <p>{m.content}</p>
-                  {m.role === 'assistant' && <FoodCards annotation={m.annotations?.at(-1)}
-                    busy={busy || m.id !== last?.id}
-                    add={async (args) => {
-                      await change(args);
-                      send('Preview order');
-                    }}/>}
+                  <p>
+                    {m.content.endsWith('Which dish would you like?') &&
+                    (m.annotations?.at(-1) as { cards?: unknown })?.cards
+                      ? 'Which dish would you like?'
+                      : m.content}
+                  </p>
+                  {m.role === 'assistant' && (
+                    <FoodCards
+                      annotation={m.annotations?.at(-1)}
+                      busy={busy || m.id !== last?.id}
+                      add={async (args) => {
+                        await change(args);
+                        send('Preview order');
+                      }}
+                    />
+                  )}
                 </article>
               ))}
               {ticket?.state && (
@@ -449,22 +473,40 @@ function Workspace({
         <footer>
           {(error || problem) && <p role="alert">{problem || error?.message}</p>}
           <div className="voice-controls">
-            <button className="inline" disabled={busy} onClick={() => {voice.stop(); show('photo');}}>
-              <Camera size={15}/>Snap &amp; Order
+            <button
+              className="inline"
+              disabled={busy}
+              onClick={() => {
+                voice.stop();
+                show('photo');
+              }}
+            >
+              <Camera size={15} />
+              Snap &amp; Order
             </button>
-            <button className="inline" aria-pressed={voice.mode === 'live'}
+            <button
+              className="inline"
+              aria-pressed={voice.mode === 'live'}
               disabled={voice.mode !== 'live' && (busy || !!input.trim())}
               onClick={() => {
                 fail('');
                 if (voice.mode === 'live') voice.stop();
                 else voice.start('live');
-              }}>
-              <Mic size={15}/>{voice.mode === 'live' ? 'End voice' : 'Live voice'}
+              }}
+            >
+              <Mic size={15} />
+              {voice.mode === 'live' ? 'End voice' : 'Live voice'}
             </button>
-            {voice.mode === 'live' && <span role="status">
-              {talking ? 'Speaking…' : listening ? 'Listening…' : busy ? 'Thinking…' : 'Paused'}
-            </span>}
-            {talking && <button className="edit" onClick={voice.stop}>Stop audio</button>}
+            {voice.mode === 'live' && (
+              <span role="status">
+                {talking ? 'Speaking…' : listening ? 'Listening…' : busy ? 'Thinking…' : 'Paused'}
+              </span>
+            )}
+            {talking && (
+              <button className="edit" onClick={voice.stop}>
+                Stop audio
+              </button>
+            )}
           </div>
           <form
             className="composer"
@@ -480,7 +522,12 @@ function Workspace({
               onChange={(e) => setInput(e.target.value)}
               placeholder={listening ? 'Listening…' : 'Ask Genie to find your next meal…'}
             />
-            <button type="button" disabled={busy || voice.mode === 'live'} onClick={() => voice.mode === 'dictate' ? voice.stop() : voice.start('dictate')} aria-label="Voice input">
+            <button
+              type="button"
+              disabled={busy || voice.mode === 'live'}
+              onClick={() => (voice.mode === 'dictate' ? voice.stop() : voice.start('dictate'))}
+              aria-label="Voice input"
+            >
               <Mic />
             </button>
             <button aria-label="Send" disabled={busy || !input.trim()}>
@@ -514,7 +561,10 @@ function Workspace({
           {drawer && problem && <p role="alert">{problem}</p>}
         </CartAndOrderPanel>
       </aside>
-      {modal === 'photo' && <PhotoSearch close={() => show(undefined)} search={term => send('Find ' + term)}/>}
+      {mapped && <DeliveryMap order={mapped} close={() => mapOrder(undefined)} />}
+      {modal === 'photo' && (
+        <PhotoSearch close={() => show(undefined)} search={(term) => send('Find ' + term)} />
+      )}
       {modal === 'profile' && (
         <AuthProfileModal
           token={token}
@@ -543,6 +593,7 @@ function Workspace({
             <div className="mb-5" key={o.order_id}>
               <Tracker
                 order={o}
+                map={() => openMap(o.order_id)}
                 cancel={async () => {
                   try {
                     await tool(token, 'cancel_order', { order_id: o.order_id });

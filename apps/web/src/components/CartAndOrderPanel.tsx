@@ -18,7 +18,7 @@ import {
 import { CUISINES } from '@twiggy/shared';
 import { diets, request, tool } from '@/lib/client';
 import type { CartState, OrderDetail, UserProfile } from '@/lib/types';
-import { DeliveryMap } from './DeliveryMap';
+import { MapPinned } from 'lucide-react';
 import { Dialog } from './AuthProfileModal';
 
 type Dish = {
@@ -193,7 +193,15 @@ export function FoodMenu({
   );
 }
 
-export function Tracker({ order, cancel }: { order: OrderDetail; cancel: () => void }) {
+export function Tracker({
+  order,
+  cancel,
+  map,
+}: {
+  order: OrderDetail;
+  cancel: () => void;
+  map: () => void;
+}) {
   const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
   const index = steps.indexOf(order.status);
   return (
@@ -224,7 +232,14 @@ export function Tracker({ order, cancel }: { order: OrderDetail; cancel: () => v
         </div>
       )}
       {order.events.at(-1)?.message}
-      <DeliveryMap order={order} />
+      {order.route && index >= 0 && (
+        <div className="mt-2">
+          <button className="inline edit" onClick={map}>
+            <MapPinned size={17} />
+            {order.status === 'DELIVERED' ? 'View route' : 'Live map'}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

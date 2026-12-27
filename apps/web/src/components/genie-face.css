@@ -1,15 +1,75 @@
-.genie-face { width: 38px; flex: none; margin: -6px -5px }
-.genie-face.hero { width: min(37vw, 24vh, 190px); margin: 0 auto 12px }
-.genie-face g, .genie-face .smile { transform-box: fill-box; transform-origin: center }
-.genie-face .floating { animation: floatGenie 3s ease-in-out infinite alternate }
-.genie-face .eyes { animation: blinkGenie 4.6s infinite }
-.genie-face.thinking .eyes { animation: thinkGenie .7s ease-in-out infinite alternate }
-.genie-face .waves { opacity: 0 }
-.genie-face.listening .waves, .genie-face.speaking .waves { animation: hearGenie .55s infinite alternate }
-.genie-face.speaking .smile { fill:#392833; animation: talkGenie .23s infinite alternate }
-@keyframes floatGenie { to { transform: translateY(-5px) rotate(4deg) } }
-@keyframes blinkGenie { 45%,50% { transform:scaleY(1) } 47% { transform:scaleY(.08) } }
-@keyframes thinkGenie { from { transform:translate(-6px,-3px) } to { transform:translate(6px,-3px) } }
-@keyframes hearGenie { from { opacity:.4 } to { opacity:1; transform:scaleX(1.06) } }
-@keyframes talkGenie { to { transform:scaleY(.25) } }
-@media (prefers-reduced-motion:reduce) { .genie-face * { animation:none!important } }
+.genie-face {
+  width: 38px;
+  flex: none;
+  margin: -6px -5px;
+}
+.genie-face.hero {
+  width: min(37vw, 24vh, 190px);
+  margin: 0 auto 12px;
+}
+.genie-face g,
+.genie-face .smile {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.genie-face .floating {
+  animation: floatGenie 3s ease-in-out infinite alternate;
+}
+.genie-face .eyes {
+  animation: blinkGenie 4.6s infinite;
+}
+.genie-face.thinking .eyes {
+  animation: thinkGenie 0.7s ease-in-out infinite alternate;
+}
+.genie-face .waves {
+  opacity: 0;
+}
+.genie-face.listening .waves,
+.genie-face.speaking .waves {
+  animation: hearGenie 0.55s infinite alternate;
+}
+.genie-face.speaking .smile {
+  fill: #392833;
+  animation: talkGenie 0.23s infinite alternate;
+}
+@keyframes floatGenie {
+  to {
+    transform: translateY(-5px) rotate(4deg);
+  }
+}
+@keyframes blinkGenie {
+  45%,
+  50% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes thinkGenie {
+  from {
+    transform: translate(-6px, -3px);
+  }
+  to {
+    transform: translate(6px, -3px);
+  }
+}
+@keyframes hearGenie {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1.06);
+  }
+}
+@keyframes talkGenie {
+  to {
+    transform: scaleY(0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .genie-face * {
+    animation: none !important;
+  }
+}

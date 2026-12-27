@@ -1,11 +1,11 @@
 .genie-face {
-  width: 38px;
+  width: 32px;
   flex: none;
-  margin: -6px -5px;
+  margin: -4px -3px;
 }
 .genie-face.hero {
-  width: min(37vw, 24vh, 190px);
-  margin: 0 auto 12px;
+  width: clamp(88px, 14vh, 134px);
+  margin: 0 auto 6px;
 }
 .genie-face g,
 .genie-face .smile {

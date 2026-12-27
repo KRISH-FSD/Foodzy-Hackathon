@@ -1,5 +1,6 @@
 'use client';
 
+import { normalizeRequest } from '@/lib/indic';
 import { useLanguage } from '@/components/Language';
 import { useState, useEffect } from 'react';
 import {
@@ -65,7 +66,7 @@ export function FoodMenu({
   add: (dish: string, replace: boolean) => Promise<void>;
   busy: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, words } = useLanguage();
   const [filter, setFilter] = useState(cuisine);
   const [query, search] = useState('');
   const [restaurants, set] = useState<Restaurant[]>([]);
@@ -80,9 +81,10 @@ export function FoodMenu({
     ask('');
     const timer = setTimeout(async () => {
       try {
+        const normalized=normalizeRequest(query,words);
         const result = detail
-          ? await tool(token, 'get_menu', { restaurant_id: detail.id, query })
-          : await tool(token, 'search_restaurants', { cuisine: filter, query, limit: 30 });
+          ? await tool(token, 'get_menu', { restaurant_id: detail.id, query:normalized })
+          : await tool(token, 'search_restaurants', { cuisine: filter, query:normalized, limit: 30 });
         if (active)
           set(detail ? [{ ...detail, matching_safe_dishes: result.dishes }] : result.restaurants);
       } catch (e) {
@@ -95,7 +97,7 @@ export function FoodMenu({
       active = false;
       clearTimeout(timer);
     };
-  }, [token, filter, query, detail]);
+  }, [token, filter, query, detail, words]);
   async function select(id: string, confirmed = false) {
     fail('');
     try {

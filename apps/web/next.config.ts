@@ -1,10 +1,24 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
-dotenv.config({ path: '../../.env' });
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   devIndicators: false,
   transpilePackages: ['@twiggy/shared'],
+  async headers() {
+    return [
+      { source: '/speech/assets/:path*', headers: [
+        { key: 'Cache-Control', value: 'public, max-age=86400, must-revalidate' },
+      ] },
+      { source: '/:path*', headers: [
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+        { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+      ] },
+    ];
+  },
   async rewrites() {
     const backend = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
     return [

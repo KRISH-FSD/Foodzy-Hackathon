@@ -12,6 +12,8 @@ def check(page, scenario):
     page.on("response", lambda r: errors.append((r.url, r.status))
             if r.url.startswith(home) and r.status >= 500 else None)
     page.set_default_timeout(60000)
+    # These cases exercise the explicit browser fallback. Local audio has a separate suite.
+    page.add_init_script("localStorage.setItem('genie.speech','browser')")
     scenario(page, lambda n: page.get_by_role("button", name=n).first)
     assert not errors, errors
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -69,6 +71,60 @@ def voice(page, btn):
     page.locator('.genie-face.listening').first.wait_for()
     page.evaluate("window.rec.onerror({error:'not-allowed'})")
     page.get_by_text(re.compile("Allow microphone access")).wait_for()
+
+
+def voice_recovery(page, btn):
+    page.add_init_script("""window.attempts = 0;
+        window.SpeechRecognition = class {
+            start(){window.rec=this; window.attempts++}
+            abort(){this.onend()}
+        }""")
+    page.goto(home)
+    box = page.get_by_label("Message Genie")
+    box.fill("order")
+    btn("Voice input").click()
+    def attempt(n):
+        page.wait_for_function("n => window.attempts === n", arg=n, timeout=6000)
+    def silence():
+        page.evaluate("() => { rec.onerror({error:'no-speech'}); rec.onend() }")
+    attempt(1)
+    silence()
+    attempt(2)
+    page.evaluate("rec.onresult({results:[[{transcript:'masala dosa'}]]})")
+    page.wait_for_function("document.querySelector('.composer input').value === 'order masala dosa'")
+    assert not page.locator('footer [role="alert"]').count()
+    box.fill('')
+    btn('Live voice').click()
+    attempt(3)
+    page.evaluate("""() => {
+        const result = [{transcript:'yes'}]
+        result.isFinal = false
+        rec.onresult({results:[result]})
+        rec.onend()
+    }""")
+    page.get_by_text(re.compile('Speech ended early')).wait_for()
+    assert box.input_value() == 'yes'
+    assert not btn('Confirm order').is_visible()
+    box.fill('')
+    btn('Voice input').click()
+    attempt(4)
+    page.evaluate("rec.onend()")
+    attempt(5)
+    silence()
+    attempt(6)
+    silence()
+    page.get_by_text(re.compile('No speech detected')).wait_for()
+    btn('Voice input').click()
+    attempt(7)
+    assert not page.locator('footer [role="alert"]').count()
+    page.evaluate("rec.onend()")
+    page.locator('.voice-dictate-pill button').click()
+    page.wait_for_timeout(1100)
+    assert page.evaluate("attempts") == 7
+    btn('Voice input').click()
+    attempt(8)
+    page.evaluate("() => { rec.onerror({error:'network'}); rec.onend() }")
+    page.get_by_text(re.compile('Check your network')).wait_for()
 
 
 def delivery(page, btn):
@@ -137,7 +193,7 @@ def high_value(page, btn):
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    for test in (photo, voice, delivery, high_value, accessibility):
+    for test in (photo, voice, voice_recovery, delivery, high_value, accessibility):
         if len(sys.argv) > 1 and test.__name__ not in sys.argv[1:]:
             continue
         page = browser.new_page()

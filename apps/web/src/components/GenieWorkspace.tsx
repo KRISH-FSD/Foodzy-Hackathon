@@ -1,6 +1,8 @@
 'use client';
 
 import { LanguagePicker, useLanguage } from '@/components/Language';
+import { VoiceRoom } from './VoiceRoom';
+import { approves } from '@/lib/indic';
 import { useConversation } from './useConversation';
 import { DeliveryMap } from './DeliveryMap';
 import { PhotoSearch } from './PhotoSearch';
@@ -227,6 +229,7 @@ function Workspace({
     };
   }, [liveId, token, refresh]);
 
+  const replyRef = useRef<(message: string, read: boolean) => void>(() => {});
   const { messages, input, setInput, append, status, error, setMessages } = useChat({
     api: '/api/chat',
     headers: { Authorization: 'Bearer ' + token },
@@ -240,7 +243,7 @@ function Workspace({
     }),
     onFinish: async (msg) => {
       invalidate(false);
-      voice.reply(msg.content, speaking);
+      replyRef.current(msg.content, speaking);
       await refresh();
     },
     onError: () => {
@@ -293,16 +296,18 @@ function Workspace({
   }
   const voice = useConversation(
     fail,
-    setInput,
+    (text) => setInput((previous) => [previous.trim(), text].filter(Boolean).join(' ')),
     (text) => {
-      if (ticket?.state && /^(yes|confirm|place|order it|haan|ha)\b/i.test(text)) {
+      if (ticket?.state && approves(text)) {
         voice.stop();
         setInput(text);
         fail('Check the total and tap Confirm or send your reply.');
       } else send(text);
     },
     busy || !!modal || drawer,
+    token,
   );
+  replyRef.current = voice.reply;
   const { listening, talking } = voice;
   const face = talking ? 'speaking' : listening ? 'listening' : busy ? 'thinking' : 'ready';
   function openMap(id: string) {
@@ -470,66 +475,108 @@ function Workspace({
         </section>
         <footer>
           {(error || problem) && <p role="alert">{t(problem || error?.message || '')}</p>}
-          <div className="voice-controls">
-            <button
-              className="inline"
-              disabled={busy}
-              onClick={() => {
-                voice.stop();
-                show('photo');
+          {voice.mode === 'live' ? (
+            <VoiceRoom
+              voice={voice}
+              name={user.email ? user.name.split(' ')[0] : ''}
+              review={!!ticket?.state || !!last?.annotations?.length}
+              busy={busy}
+              submit={(content) => {
+                if (ticket?.state && approves(content)) {
+                  voice.stop();
+                  setInput(content);
+                  fail('Check the total and tap Confirm or send your reply.');
+                } else send(content);
               }}
-            >
-              <Camera size={15} />
-              {t("Snap & Order")} </button>
-            <button
-              className="inline"
-              aria-pressed={voice.mode === 'live'}
-              disabled={voice.mode !== 'live' && (busy || !!input.trim())}
-              onClick={() => {
-                fail('');
-                if (voice.mode === 'live') voice.stop();
-                else voice.start('live');
-              }}
-            >
-              <Mic size={15} />
-              {t(voice.mode === 'live' ? 'End voice' : 'Live voice')}
-            </button>
-            {voice.mode === 'live' && (
-              <span role="status">
-                {talking ? 'Speaking…' : listening ? 'Listening…' : busy ? 'Thinking…' : 'Paused'}
-              </span>
-            )}
-            {talking && (
-              <button className="edit" onClick={voice.stop}>
-                {t("Stop audio")} </button>
-            )}
-          </div>
-          <form
-            className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send(input);
-            }}
-          >
-            <input
-              aria-label={t("Message Genie")}
-              value={input}
-              maxLength={1500}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={t(listening ? 'Listening…' : 'Ask Genie to find your next meal…')}
             />
-            <button
-              type="button"
-              disabled={busy || voice.mode === 'live'}
-              onClick={() => (voice.mode === 'dictate' ? voice.stop() : voice.start('dictate'))}
-              aria-label={t("Voice input")}
-            >
-              <Mic />
-            </button>
-            <button aria-label={t("Send")} disabled={busy || !input.trim()}>
-              <ArrowUp />
-            </button>
-          </form>
+          ) : (
+            <>
+              <div className="voice-controls">
+                <button
+                  className="inline"
+                  disabled={busy}
+                  onClick={() => {
+                    voice.stop();
+                    show('photo');
+                  }}
+                >
+                  <Camera size={15} />
+                  {t('Snap & Order')}{' '}
+                </button>
+                <button
+                  className="inline"
+                  aria-pressed={false}
+                  disabled={busy || !!input.trim()}
+                  onClick={() => {
+                    fail('');
+                    voice.resume();
+                  }}
+                >
+                  <Mic size={15} />
+                  {t('Live voice')}
+                </button>
+                {voice.supported && voice.mode === 'off' && (
+                  <select className="speech-engine" aria-label={t('Speech recognition')}
+                    value={voice.local ? 'local' : 'browser'}
+                    onChange={e => { fail(''); voice.browserSpeech(e.target.value === 'browser'); }}>
+                    <option value="local">Whisper</option>
+                    <option value="browser">{t('Browser speech')}</option>
+                  </select>
+                )}
+                {talking && (
+                  <button className="edit" onClick={voice.stop}>
+                    {t('Stop audio')}{' '}
+                  </button>
+                )}
+              </div>
+              {voice.mode === 'dictate' && (
+                <div className="voice-dictate-pill" role="status">
+                  <span className="voice-dictate-dot" aria-hidden="true" />
+                  <span>{voice.partial ? t(voice.partial) : t(voice.transcribing ? 'Thinking…' : 'Listening…')}</span>
+                  <button className="edit ml-auto" type="button" onClick={voice.stop}>
+                    {t('Stop')}
+                  </button>
+                </div>
+              )}
+              <form
+                className="composer"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (voice.mode === 'dictate') voice.stop();
+                  send(input);
+                }}
+              >
+                <input
+                  aria-label={t('Message Genie')}
+                  value={input}
+                  maxLength={1500}
+                  onChange={(e) => {
+                    if (voice.mode === 'dictate') voice.stop();
+                    setInput(e.target.value);
+                  }}
+                  placeholder={t(listening ? 'Listening…' : 'Ask Genie to find your next meal…')}
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    fail('');
+                    if (voice.mode === 'dictate') voice.stop();
+                    else {
+                      voice.interrupt();
+                      voice.start('dictate');
+                    }
+                  }}
+                  aria-label={t('Voice input')}
+                >
+                  <Mic />
+                </button>
+                <button aria-label={t('Send')} disabled={busy || !input.trim()}>
+                  <ArrowUp />
+                </button>
+              </form>
+            </>
+          )}
           <div className="assurance">
             <Shield />
             {t("You’ll always confirm before ordering")} </div>

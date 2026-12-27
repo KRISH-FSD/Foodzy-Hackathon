@@ -160,7 +160,17 @@ export async function initDatabase(options?: {
   } else {
     const dir = options?.dataDir ?? path.resolve(process.cwd(), '../../.data/pglite');
     fs.mkdirSync(dir, { recursive: true });
-    pgliteClient = new PGlite(dir);
+    try {
+      pgliteClient = new PGlite(dir);
+      await pgliteClient.waitReady;
+    } catch (err) {
+      console.warn(`[twiggy-db] Local PGlite at ${dir} failed to recover; resetting directory.`, err);
+      pgliteClient = null;
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir, { recursive: true });
+      pgliteClient = new PGlite(dir);
+      await pgliteClient.waitReady;
+    }
     dbInstance = drizzlePglite(pgliteClient, { schema });
   }
 

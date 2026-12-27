@@ -145,6 +145,23 @@ function Workspace({
   useEffect(() => {
     if (!liveId) return;
     const abort = new AbortController();
+    // Some proxies buffer SSE until the response closes. Fetch only order
+    // status while the stream is silent, leaving the cart untouched.
+    let lastEvent = Date.now();
+    let polling = false;
+    const fallback = setInterval(async () => {
+      if (polling || Date.now() - lastEvent < 5500) return;
+      polling = true;
+      const started = Date.now();
+      try {
+        const data = await request('orders', token);
+        if (!abort.signal.aborted && lastEvent < started) orders(data.orders);
+      } catch {
+        // Keep the stream and retry on the next tick.
+      } finally {
+        polling = false;
+      }
+    }, 3000);
     let retry: ReturnType<typeof setTimeout>;
     async function stream() {
       try {
@@ -157,7 +174,10 @@ function Workspace({
         while (!abort.signal.aborted) {
           const chunk = await reader.read();
           if (chunk.done) break;
-          if (chunk.value.includes('data:')) await refresh();
+          if (chunk.value.includes('data:')) {
+            lastEvent = Date.now();
+            await refresh();
+          }
         }
       } catch {
         /* Reconnect below and fetch any missed state. */
@@ -171,6 +191,7 @@ function Workspace({
     void stream();
     return () => {
       abort.abort();
+      clearInterval(fallback);
       clearTimeout(retry);
     };
   }, [liveId, token, refresh]);

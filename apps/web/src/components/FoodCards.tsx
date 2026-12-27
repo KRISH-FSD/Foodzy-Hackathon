@@ -1,3 +1,4 @@
+import { useLanguage } from '@/components/Language';
 import { useState } from 'react';
 import { Clock, Star } from 'lucide-react';
 import './food-cards.css';
@@ -23,32 +24,33 @@ export function FoodCards({
   busy: boolean;
   add: (args: Record<string, unknown>) => Promise<void>;
 }) {
+  const { t } = useLanguage();
   const cards = (annotation as { cards?: Card[] })?.cards;
   const [chosen, choose] = useState('');
   const [error, fail] = useState('');
   if (!cards?.length) return null;
   return (
     <>
-      <div className="food-options" aria-label="Recommended dishes">
+      <div className="food-options" aria-label={t("Recommended dishes")}>
         {cards.map((card) => (
           <div className="food-option" key={card.args.dish_id}>
             <div className="between">
-              <span>{card.diet}</span>
+              <span>{t(card.diet)}</span>
               <strong>
                 <Star size={14} />
                 {card.rating}
               </strong>
             </div>
-            <h3>{card.name}</h3>
+            <h3>{t(card.name)}</h3>
             <small>{card.shop}</small>
             <div className="inline">
               <Clock size={15} />
-              {card.eta} min · Spice {card.spice}/5
+              {card.eta}  {t("min · Spice")} {card.spice}/5
             </div>
             <small>
               {card.allergens.length
-                ? 'Contains ' + card.allergens.join(', ').replaceAll('_', ' ')
-                : 'No listed allergens'}
+                ? t('Contains')+' ' + card.allergens.map(t).join(', ')
+                : t('No listed allergens')}
             </small>
             <button
               className="primary"
@@ -64,8 +66,8 @@ export function FoodCards({
               }}
             >
               {chosen === card.args.dish_id
-                ? 'Added'
-                : 'Add ' + card.args.quantity + ' · ₹' + card.price * card.args.quantity}
+                ? t('Added')
+                : t('Add') + ' ' + card.args.quantity + ' · ₹' + card.price * card.args.quantity}
             </button>
           </div>
         ))}

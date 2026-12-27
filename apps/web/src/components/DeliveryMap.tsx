@@ -1,3 +1,4 @@
+import { useLanguage } from '@/components/Language';
 import { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { Dialog } from './AuthProfileModal';
@@ -7,6 +8,7 @@ type Route = NonNullable<OrderDetail['route']>;
 type Point = [number, number];
 
 function RouteView({ route, order }: { route: Route; order: OrderDetail }) {
+  const { t } = useLanguage();
   const div = useRef<HTMLDivElement>(null);
   const [offline, setOffline] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -90,41 +92,41 @@ function RouteView({ route, order }: { route: Route; order: OrderDetail }) {
   return (
     <>
       <div className="between mb-3">
-        <b>{order.status.replaceAll('_', ' ')}</b>
+        <b>{t(order.status).replaceAll('_', ' ')}</b>
         <button className="edit" onClick={() => fit.current()}>
-          Recenter
-        </button>
+          {t("Recenter")} </button>
       </div>
       <div
         ref={div}
         className="rounded-xl"
         style={{ height: 'min(42dvh, 340px)', backgroundColor: '#f3efe3' }}
-        aria-label="Delivery route"
+        aria-label={t("Delivery route")}
       />
-      {offline && <small>Street tiles unavailable. Showing the route only.</small>}
-      {failed && <p role="alert">Map unavailable. Check the order timeline for updates.</p>}
+      {offline && <small>{t("Street tiles unavailable. Showing the route only.")}</small>}
+      {failed && <p role="alert">{t("Map unavailable. Check the order timeline for updates.")}</p>}
       <div className="between mt-3">
         <b>{order.restaurant_name}</b>
-        <span>{(distance / 1000).toFixed(1)} km</span>
+        <span>{(distance / 1000).toFixed(1)}  {t("km")}</span>
       </div>
       <p>{order.delivery_address}</p>
       <progress
         className="w-full accent-orange-600"
         max="100"
         value={progress}
-        aria-label="Rider progress"
+        aria-label={t("Rider progress")}
       />
-      <small>Simulation · {progress}% of straight-line distance · No real courier</small>
+      <small>{t("Simulation ·")} {progress}{t("% of straight-line distance · No real courier")}</small>
     </>
   );
 }
 
 export function DeliveryMap({ order, close }: { order: OrderDetail; close: () => void }) {
+  const { t } = useLanguage();
   if (!order.route) return null;
   return (
-    <Dialog title="Delivery map" close={close}>
+    <Dialog title={t("Delivery map")} close={close}>
       {order.status === 'CANCELLED' ? (
-        <p>Order cancelled</p>
+        <p>{t("Order cancelled")}</p>
       ) : (
         <RouteView order={order} route={order.route} />
       )}

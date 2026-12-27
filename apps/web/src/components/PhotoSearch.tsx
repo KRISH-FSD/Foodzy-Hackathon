@@ -1,3 +1,4 @@
+import { useLanguage } from '@/components/Language';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus } from 'lucide-react';
 import { Dialog } from './AuthProfileModal';
@@ -93,6 +94,7 @@ async function identify(file: File) {
 }
 
 export function PhotoSearch({ close, search }: { close: () => void; search: (term: string) => void }) {
+  const { t } = useLanguage();
   const [custom, setCustom] = useState('');
   const [src, setSrc] = useState('');
   const [error, fail] = useState('');
@@ -127,13 +129,13 @@ export function PhotoSearch({ close, search }: { close: () => void; search: (ter
     }
   }
   return (
-    <Dialog title="Snap & Order" close={close}>
-      <p>Your photo stays on this device. The first scan loads about 98 MB of model files.</p>
+    <Dialog title={t("Snap & Order")} close={close}>
+      <p>{t("Your photo stays on this device. The first scan loads about 98 MB of model files.")}</p>
       {src && (
         <img
           className="my-3 h-44 w-full rounded-xl object-contain bg-orange-50"
           src={src}
-          alt="Your meal"
+          alt={t("Your meal")}
         />
       )}
       <input
@@ -154,26 +156,23 @@ export function PhotoSearch({ close, search }: { close: () => void; search: (ter
       <div className="flex flex-wrap gap-2 my-4">
         <button className="primary" disabled={loading} onClick={() => upload.current?.click()}>
           <ImagePlus size={17} />
-          Choose photo
-        </button>
+          {t("Choose photo")} </button>
         <button className="outline" disabled={loading} onClick={() => camera.current?.click()}>
           <Camera size={17} />
-          Camera
-        </button>
+          {t("Camera")} </button>
       </div>
-      {loading && <p role="status">Looking for similar dishes…</p>}
-      {error && <p role="alert">{error}</p>}
+      {loading && <p role="status">{t("Looking for similar dishes…")}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {!!results.length && (
         <>
-          <b>Possible matches</b>
-          <p>Pick a search. Photos cannot verify ingredients or allergens.</p>
+          <b>{t("Possible matches")}</b>
+          <p>{t("Pick a search. Photos cannot verify ingredients or allergens.")}</p>
           {results.map((label) => {
             const name = label.replaceAll('_', ' ');
             if (label === 'chai' || label === 'pizza')
               return (
                 <p className="my-3 capitalize" key={label}>
-                  {name} · Outside this menu
-                </p>
+                  {name}  {t("· Outside this menu")} </p>
               );
             const term = terms[label] || name;
             return (
@@ -182,7 +181,7 @@ export function PhotoSearch({ close, search }: { close: () => void; search: (ter
                 key={label}
                 onClick={() => search(term)}
               >
-                {name} · Search {term} →
+                {t(name)}  {t("· Search")} {t(term)} →
               </button>
             );
           })}
@@ -201,15 +200,14 @@ export function PhotoSearch({ close, search }: { close: () => void; search: (ter
             value={custom}
             onChange={(e) => setCustom(e.target.value)}
             maxLength={60}
-            placeholder="Correct the dish name"
+            placeholder={t("Correct the dish name")}
           />
           <button className="outline" disabled={!custom.trim()}>
-            Find dishes
-          </button>
+            {t("Find dishes")} </button>
         </form>
       )}
       <small>
-        Model by{' '}
+        {t("Model by")}{' '}
         <a
           className="underline"
           href="https://huggingface.co/nitishbheema/vit-indian-food-46"

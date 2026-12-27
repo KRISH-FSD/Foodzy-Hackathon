@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/Language';
 import { useState, useRef, useEffect } from 'react';
 import { ALLERGENS, CITIES, getCityCentroid } from '@twiggy/shared';
 import { X, Copy } from 'lucide-react';
@@ -15,6 +16,7 @@ export function Dialog({
   close: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -31,7 +33,7 @@ export function Dialog({
       <div className="dialog-body">
         <div className="between mb-5">
           <h2>{title}</h2>
-          <button aria-label="Close" onClick={close}>
+          <button aria-label={t("Close")} onClick={close}>
             <X />
           </button>
         </div>
@@ -54,6 +56,7 @@ export function AuthProfileModal({
   save: (token: string, user: UserProfile) => void;
   logout: () => void;
 }) {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<'profile' | 'login' | 'signup'>('profile');
   const [data, set] = useState({ ...user, name: user.email ? user.name : 'Guest' });
   const [error, fail] = useState('');
@@ -84,12 +87,12 @@ export function AuthProfileModal({
   }
   return (
     <Dialog
-      title={mode === 'profile' ? 'Your preferences' : mode === 'signup' ? 'Create account' : 'Log in'}
+      title={t(mode === 'profile' ? 'Your preferences' : mode === 'signup' ? 'Create account' : 'Log in')}
       close={close}
     >
       {!user.email && (
         <div className="mb-4">
-          <p className="muted mb-3">This guest cart stays separate from your account.</p>
+          <p className="muted mb-3">{t("This guest cart stays separate from your account.")}</p>
           <div className="flex gap-2">
             {(['profile', 'login', 'signup'] as const).map((v, i) => (
               <button
@@ -101,7 +104,7 @@ export function AuthProfileModal({
                   fail('');
                 }}
               >
-                {['Guest', 'Log in', 'Sign up'][i]}
+                {t(['Guest', 'Log in', 'Sign up'][i])}
               </button>
             ))}
           </div>
@@ -111,12 +114,10 @@ export function AuthProfileModal({
         {mode !== 'profile' && (
           <>
             <label>
-              Email
-              <input type="email" name="email" autoComplete="email" required />
+              {t("Email")} <input type="email" name="email" autoComplete="email" required />
             </label>
             <label>
-              Password
-              <input
+              {t("Password")} <input
                 type="password"
                 name="password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -130,16 +131,14 @@ export function AuthProfileModal({
           <>
             <div className="pair">
               <label>
-                Name
-                <input
+                {t("Name")} <input
                   required
                   value={data.name}
                   onChange={(e) => set({ ...data, name: e.target.value })}
                 />
               </label>
               <label>
-                City
-                <select
+                {t("City")} <select
                   value={data.city}
                   onChange={(e) => {
                     const city = e.target.value,
@@ -154,8 +153,7 @@ export function AuthProfileModal({
               </label>
             </div>
             <label>
-              Delivery address
-              <input
+              {t("Delivery address")} <input
                 required
                 minLength={3}
                 maxLength={300}
@@ -166,7 +164,7 @@ export function AuthProfileModal({
             <div className="pair">
               {(['lat', 'lng'] as const).map((k, i) => (
                 <label key={k}>
-                  {i ? 'Longitude' : 'Latitude'}
+                  {t(i ? 'Longitude' : 'Latitude')}
                   <input
                     type="number"
                     required
@@ -181,21 +179,19 @@ export function AuthProfileModal({
             </div>
             <div className="pair">
               <label>
-                Diet
-                <select
+                {t("Diet")} <select
                   value={data.diet}
                   onChange={(e) => set({ ...data, diet: e.target.value as UserProfile['diet'] })}
                 >
                   {Object.entries(diets).map(([v, label]) => (
                     <option value={v} key={v}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Budget (₹)
-                <input
+                {t("Budget (₹)")} <input
                   type="number"
                   min={1}
                   required
@@ -205,7 +201,7 @@ export function AuthProfileModal({
               </label>
             </div>
             <fieldset>
-              <legend>Allergens to exclude</legend>
+              <legend>{t("Allergens to exclude")}</legend>
               <div className="flex flex-wrap gap-2 mt-2">
                 {ALLERGENS.map((a) => {
                   const active = data.allergens.includes(a);
@@ -224,7 +220,7 @@ export function AuthProfileModal({
                         })
                       }
                     >
-                      {a.replace('_', ' ')}
+                      {t(a)}
                     </button>
                   );
                 })}
@@ -234,7 +230,7 @@ export function AuthProfileModal({
         )}
         {error && <p role="alert">{error}</p>}
         <button disabled={busy} className="primary">
-          {mode === 'profile' ? 'Save preferences' : mode === 'signup' ? 'Create account' : 'Sign in'}
+          {t(mode === 'profile' ? 'Save preferences' : mode === 'signup' ? 'Create account' : 'Sign in')}
         </button>
       </form>
       {mode === 'profile' && (
@@ -251,12 +247,11 @@ export function AuthProfileModal({
             }}
           >
             <Copy size={16} />
-            {copied ? 'Copied' : 'Copy MCP token'}
+            {t(copied ? 'Copied' : 'Copy MCP token')}
           </button>
           {user.email && (
             <button className="edit" onClick={logout}>
-              Log out
-            </button>
+              {t("Log out")} </button>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LanguagePicker, useLanguage } from '@/components/Language';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Users, Plus, ShoppingCart, ArrowLeft } from 'lucide-react';
@@ -35,6 +36,7 @@ interface GroupData {
 }
 
 export default function GroupOrderPage() {
+  const { t } = useLanguage();
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const code = params.code;
@@ -124,10 +126,9 @@ export default function GroupOrderPage() {
             onClick={() => router.push('/')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Genie Chat
-          </button>
+            <ArrowLeft className="w-4 h-4" />  {t("Back to Genie Chat")} </button><LanguagePicker/>
           <span className="rounded-full bg-orange-100 px-3 py-1 text-sm font-bold text-orange-700">
-            Group order · {code.slice(0, 6)}
+            {t("Group order ·")} {code.slice(0, 6)}
           </span>
         </div>
 
@@ -156,7 +157,7 @@ export default function GroupOrderPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Your Name</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1">{t("Your Name")}</label>
                 <input
                   value={participantName}
                   onChange={(e) => setParticipantName(e.target.value)}
@@ -171,9 +172,9 @@ export default function GroupOrderPage() {
                     className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-sm"
                   >
                     <div>
-                      <div className="font-semibold text-slate-900">{dish.name}</div>
+                      <div className="font-semibold text-slate-900">{t(dish.name)}</div>
                       <div className="text-[13px] text-slate-500">
-                        ₹{dish.price} • {dish.veg_type.toUpperCase()} • Spice {dish.spice_level}/5
+                        ₹{dish.price} • {dish.veg_type.toUpperCase()}  {t("• Spice")} {dish.spice_level}/5
                         {dish.allergens.length > 0 ? ` • Allergens: ${dish.allergens.join(', ')}` : ''}
                       </div>
                     </div>
@@ -183,27 +184,26 @@ export default function GroupOrderPage() {
                       onClick={() => run(() => addItem(dish.id))}
                       className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-2.5 py-1.5 font-semibold text-white hover:bg-orange-600"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Add
-                    </button>
+                      <Plus className="w-3.5 h-3.5" />  {t("Add")} </button>
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="md:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 h-fit">
-              <h2 className="text-sm font-bold text-slate-900">Group Basket</h2>
+              <h2 className="text-sm font-bold text-slate-900">{t("Group Basket")}</h2>
               {group.items.length === 0 ? (
-                <p className="text-sm text-slate-400">No items added yet.</p>
+                <p className="text-sm text-slate-400">{t("No items added yet.")}</p>
               ) : (
                 <div className="divide-y divide-slate-100 text-sm">
                   {group.items.map((item) => (
                     <div key={item.id} className="flex justify-between py-2">
                       <div>
                         <div className="font-semibold text-slate-800">
-                          {item.quantity}x {item.dish_name}
+                          {item.quantity}{t("x")} {t(item.dish_name)}
                         </div>
                         <div className="text-[13px] text-slate-500">
-                          Added by {item.participant_name}
+                          {t("Added by")} {item.participant_name}
                         </div>
                       </div>
                       <span className="font-semibold">₹{item.line_total}</span>
@@ -213,7 +213,7 @@ export default function GroupOrderPage() {
               )}
 
               <div className="border-t border-slate-100 pt-3 flex justify-between text-sm font-bold">
-                <span>Group Total</span>
+                <span>{t("Group Total")}</span>
                 <span>₹{group.total_amount}</span>
               </div>
 
@@ -224,7 +224,7 @@ export default function GroupOrderPage() {
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
-                {group.status === 'OPEN' ? 'Host: Import Safe Items to My Cart' : 'Group imported'}
+                {t(group.status === 'OPEN' ? 'Host: Import Safe Items to My Cart' : 'Group imported')}
               </button>
             </div>
           </div>

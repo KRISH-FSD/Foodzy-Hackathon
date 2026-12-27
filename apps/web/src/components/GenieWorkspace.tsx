@@ -1,5 +1,6 @@
 'use client';
 
+import { LanguagePicker, useLanguage } from '@/components/Language';
 import { useConversation } from './useConversation';
 import { DeliveryMap } from './DeliveryMap';
 import { PhotoSearch } from './PhotoSearch';
@@ -69,6 +70,7 @@ async function restore(signal: AbortSignal) {
 }
 
 export function GenieWorkspace() {
+  const { t } = useLanguage();
   const [session, set] = useState<Session>();
   const [error, fail] = useState(false);
   const [version, reset] = useState(0);
@@ -107,10 +109,9 @@ export function GenieWorkspace() {
         <div className="sprite mascot" />
         {error ? (
           <>
-            <p role="alert">Can’t reach Twiggy. Check that the API is running.</p>
+            <p role="alert">{t("Can’t reach Twiggy. Check that the API is running.")}</p>
             <button className="outline" onClick={() => location.reload()}>
-              Retry
-            </button>
+              {t("Retry")} </button>
           </>
         ) : (
           'Getting the menu ready…'
@@ -141,6 +142,7 @@ function Workspace({
   save,
   logout,
 }: Session & { save: (token: string, user: UserProfile) => void; logout: () => void }) {
+  const { t,lang } = useLanguage();
   const [modal, show] = useState<'profile' | 'menu' | 'orders' | 'photo'>();
   const [drawer, toggle] = useState(false);
   const [cuisine, filter] = useState('');
@@ -229,6 +231,7 @@ function Workspace({
     api: '/api/chat',
     headers: { Authorization: 'Bearer ' + token },
     experimental_prepareRequestBody: ({ messages }) => ({
+      language: lang,
       messages: messages.slice(-2).map(({ role, content, annotations }) => ({
         role,
         content,
@@ -329,17 +332,18 @@ function Workspace({
           {user.city}
           <ChevronDown />
         </button>
-        <button className="orders" aria-label="Orders" onClick={() => show('orders')}>
+        <LanguagePicker compact disabled={busy}/>
+        <button className="orders" aria-label={t("Orders")} onClick={() => show('orders')}>
           <History />
-          <span>Orders</span>
+          <span>{t("Orders")}</span>
         </button>
-        <button className="mobile bag" aria-label="Open cart" onClick={() => toggle(true)}>
+        <button className="mobile bag" aria-label={t("Open cart")} onClick={() => toggle(true)}>
           <ShoppingBag />
           {count}
         </button>
         <button
           className="avatar"
-          aria-label="Profile and sign in"
+          aria-label={t("Profile and sign in")}
           title={user.email || 'Sign in or create an account'}
           onClick={() => show('profile')}
         >
@@ -349,7 +353,7 @@ function Workspace({
       <main className="chat">
         <div className="toolbar">
           <GenieFace state={face} />
-          <b>Genie chat</b>
+          <b>{t("Genie chat")}</b>
           <button
             className="inline"
             onClick={() => {
@@ -358,11 +362,11 @@ function Workspace({
               speak(!speaking);
             }}
           >
-            {speaking ? <Volume2 /> : <VolumeX />}Voice {speaking ? 'on' : 'off'}
+            {speaking ? <Volume2 /> : <VolumeX />}{t("Voice")} {t(speaking ? 'on' : 'off')}
           </button>
           <button
-            aria-label="New chat"
-            title="New chat"
+            aria-label={t("New chat")}
+            title={t("New chat")}
             onClick={() => {
               voice.stop();
               setMessages([]);
@@ -374,22 +378,21 @@ function Workspace({
             <SquarePen />
           </button>
           <button className="mobile edit ml-auto" onClick={() => menu()}>
-            Menu
-          </button>
+            {t("Menu")} </button>
         </div>
         <section className="conversation">
           {!messages.length ? (
             <div className="welcome">
               <GenieFace state={face} hero />
               <h1>
-                What are you <em>craving?</em>
+                {lang==='en'?<>What are you <em>craving?</em></>:t('What are you craving?')}
               </h1>
-              <p>Tell me what sounds good, or pick a favourite below.</p>
+              <p>{t("Tell me what sounds good, or pick a favourite below.")}</p>
               <div className="cuisines">
                 {['Biryani', 'South Indian', 'Chinese', 'Desserts'].map((c) => (
                   <button key={c} onClick={() => menu(c)}>
                     <span>
-                      {c}
+                      {t(c)}
                       <ArrowUpRight />
                     </span>
                   </button>
@@ -398,24 +401,20 @@ function Workspace({
               <div className="quick">
                 <button onClick={() => send('Suggest lunch under ₹500')}>
                   <Sparkle size={16} />
-                  Show picks
-                </button>
+                  {t("Show picks")} </button>
                 <button onClick={() => send('A ' + meal + ' under ₹300')}>
                   <Leaf color="#488b22" />
-                  Under ₹300
-                </button>
+                  {t("Under ₹300")} </button>
                 <button onClick={() => send('Something spicy for ' + meal)}>
                   <span className="sprite chilli" />
-                  Something spicy
-                </button>
+                  {t("Something spicy")} </button>
                 <button onClick={() => send('Quick delivery for ' + meal)}>
                   <Bike color="#fc7019" />
-                  Quick delivery
-                </button>
+                  {t("Quick delivery")} </button>
               </div>
               {usual && (
                 <button className="edit mt-3" onClick={() => send('Order my usual')}>
-                  Your usual from {usual.restaurant_name}
+                  {t("Your usual from")} {usual.restaurant_name}
                 </button>
               )}
               {liveId && tracker}
@@ -456,22 +455,21 @@ function Workspace({
               {ticket?.state && (
                 <div className="flex gap-2">
                   <button className="primary" onClick={() => send('yes')}>
-                    {ticket.state.second ? 'Confirm again' : 'Confirm order'} · ₹
+                    {t(ticket.state.second ? 'Confirm again' : 'Confirm order')} · ₹
                     {ticket.state.total_amount}
                   </button>
                   <button className="outline" onClick={() => send('no')}>
-                    No thanks
-                  </button>
+                    {t("No thanks")} </button>
                 </div>
               )}
-              {status === 'submitted' && <p role="status">Checking your request…</p>}
+              {status === 'submitted' && <p role="status">{t("Checking your request…")}</p>}
               {tracker}
               <div ref={end} />
             </div>
           )}
         </section>
         <footer>
-          {(error || problem) && <p role="alert">{problem || error?.message}</p>}
+          {(error || problem) && <p role="alert">{t(problem || error?.message || '')}</p>}
           <div className="voice-controls">
             <button
               className="inline"
@@ -482,8 +480,7 @@ function Workspace({
               }}
             >
               <Camera size={15} />
-              Snap &amp; Order
-            </button>
+              {t("Snap & Order")} </button>
             <button
               className="inline"
               aria-pressed={voice.mode === 'live'}
@@ -495,7 +492,7 @@ function Workspace({
               }}
             >
               <Mic size={15} />
-              {voice.mode === 'live' ? 'End voice' : 'Live voice'}
+              {t(voice.mode === 'live' ? 'End voice' : 'Live voice')}
             </button>
             {voice.mode === 'live' && (
               <span role="status">
@@ -504,8 +501,7 @@ function Workspace({
             )}
             {talking && (
               <button className="edit" onClick={voice.stop}>
-                Stop audio
-              </button>
+                {t("Stop audio")} </button>
             )}
           </div>
           <form
@@ -516,31 +512,30 @@ function Workspace({
             }}
           >
             <input
-              aria-label="Message Genie"
+              aria-label={t("Message Genie")}
               value={input}
               maxLength={1500}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={listening ? 'Listening…' : 'Ask Genie to find your next meal…'}
+              placeholder={t(listening ? 'Listening…' : 'Ask Genie to find your next meal…')}
             />
             <button
               type="button"
               disabled={busy || voice.mode === 'live'}
               onClick={() => (voice.mode === 'dictate' ? voice.stop() : voice.start('dictate'))}
-              aria-label="Voice input"
+              aria-label={t("Voice input")}
             >
               <Mic />
             </button>
-            <button aria-label="Send" disabled={busy || !input.trim()}>
+            <button aria-label={t("Send")} disabled={busy || !input.trim()}>
               <ArrowUp />
             </button>
           </form>
           <div className="assurance">
             <Shield />
-            You’ll always confirm before ordering
-          </div>
+            {t("You’ll always confirm before ordering")} </div>
         </footer>
       </main>
-      {drawer && <button aria-label="Dismiss" className="scrim mobile" onClick={() => toggle(false)} />}
+      {drawer && <button aria-label={t("Dismiss")} className="scrim mobile" onClick={() => toggle(false)} />}
       <aside className={drawer ? 'rail open' : 'rail'}>
         <CartAndOrderPanel
           key={cart?.restaurant?.id}
@@ -587,8 +582,8 @@ function Workspace({
         />
       )}
       {modal === 'orders' && (
-        <Dialog title="Orders" close={() => show(undefined)}>
-          {!history.length && <p>No orders yet.</p>}
+        <Dialog title={t("Orders")} close={() => show(undefined)}>
+          {!history.length && <p>{t("No orders yet.")}</p>}
           {history.map((o) => (
             <div className="mb-5" key={o.order_id}>
               <Tracker

@@ -1,3 +1,4 @@
+import {LanguageProvider} from '@/components/Language';
 import type { Metadata } from 'next';
 import './globals.css';
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased"><LanguageProvider>{children}</LanguageProvider></body>
     </html>
   );
 }

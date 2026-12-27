@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/Language';
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, ShieldAlert, Wrench, CheckCircle2, Loader2 } from 'lucide-react';
 
@@ -12,6 +13,7 @@ interface ToolInvocationPart {
 }
 
 export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
 
   const isDone = invocation.state === 'result';
@@ -46,7 +48,7 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
           ) : null}
         </span>
         <span className="flex items-center gap-1 text-slate-600">
-          <span>{isDone ? (hasError ? 'Blocked' : 'MCP OK') : 'Running'}</span>
+          <span>{t(isDone ? (hasError ? 'Blocked' : 'MCP OK') : 'Running')}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </span>
       </button>
@@ -55,8 +57,7 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
         <div className="border-t border-slate-200 bg-white px-3 py-2 space-y-2">
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-0.5">
-              Input
-            </div>
+              {t("Input")} </div>
             <pre className="overflow-x-auto rounded bg-slate-900 p-2 text-[12px] text-slate-100">
               {JSON.stringify(invocation.args, null, 2)}
             </pre>
@@ -64,8 +65,7 @@ export function ToolCallTrace({ invocation }: { invocation: ToolInvocationPart }
           {isDone && invocation.result !== undefined && (
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 mb-0.5">
-                Output
-              </div>
+                {t("Output")} </div>
               <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 text-[12px] text-emerald-200">
                 {JSON.stringify(invocation.result, null, 2)}
               </pre>

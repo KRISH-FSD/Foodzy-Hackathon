@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/components/Language';
 import { useState, useEffect } from 'react';
 import {
   Menu,
@@ -40,11 +41,12 @@ type Restaurant = {
 };
 
 function Labels({ dish }: { dish: Pick<Dish, 'veg_type' | 'jain_friendly' | 'allergens'> }) {
+  const { t } = useLanguage();
   return (
     <span className="labels">
-      <b className={dish.veg_type}>{dish.jain_friendly ? 'Jain' : dish.veg_type}</b>
+      <b className={dish.veg_type}>{t(dish.jain_friendly ? 'Jain' : dish.veg_type)}</b>
       {dish.allergens.map((a) => (
-        <span key={a}>{a.replace('_', ' ')}</span>
+        <span key={a}>{t(a)}</span>
       ))}
     </span>
   );
@@ -63,6 +65,7 @@ export function FoodMenu({
   add: (dish: string, replace: boolean) => Promise<void>;
   busy: boolean;
 }) {
+  const { t } = useLanguage();
   const [filter, setFilter] = useState(cuisine);
   const [query, search] = useState('');
   const [restaurants, set] = useState<Restaurant[]>([]);
@@ -104,11 +107,11 @@ export function FoodMenu({
     }
   }
   return (
-    <Dialog title={detail?.name || 'Browse menu'} close={close}>
+    <Dialog title={detail?.name || t('Browse menu')} close={close}>
       <div className="pair settings mb-4">
         <input
-          aria-label="Search menu"
-          placeholder="Search dishes"
+          aria-label={t("Search menu")}
+          placeholder={t("Search dishes")}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
@@ -120,13 +123,12 @@ export function FoodMenu({
               search('');
             }}
           >
-            All restaurants
-          </button>
+            {t("All restaurants")} </button>
         ) : (
-          <select aria-label="Cuisine" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">All cuisines</option>
+          <select aria-label={t("Cuisine")} value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">{t("All cuisines")}</option>
             {CUISINES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{t(c)}</option>
             ))}
           </select>
         )}
@@ -136,7 +138,7 @@ export function FoodMenu({
         'Searching…'
       ) : !restaurants.some((r) => r.matching_safe_dishes.length) ? (
         <div className="my-6">
-          <p>No matching dishes for your preferences here.</p>
+          <p>{t("No matching dishes for your preferences here.")}</p>
           <button
             className="edit mt-3"
             onClick={() => {
@@ -145,8 +147,7 @@ export function FoodMenu({
               open(undefined);
             }}
           >
-            Explore all cuisines
-          </button>
+            {t("Explore all cuisines")} </button>
         </div>
       ) : (
         restaurants.map((r) => (
@@ -163,26 +164,25 @@ export function FoodMenu({
                     search('');
                   }}
                 >
-                  Full menu
-                </button>
+                  {t("Full menu")} </button>
               </div>
             )}
             {r.matching_safe_dishes.map((d) => (
               <div className="dish" key={d.id}>
                 <div>
-                  <strong>{d.name}</strong>
+                  <strong>{t(d.name)}</strong>
                   <Labels dish={d} />
                   <small>
-                    ₹{d.price} · {d.eta_minutes} min · Spice {d.spice_level}/5
+                    ₹{d.price} · {d.eta_minutes}  {t("min · Spice")} {d.spice_level}/5
                   </small>
-                  {replace === d.id && <p>Replace the cart from another restaurant?</p>}
+                  {replace === d.id && <p>{t("Replace the cart from another restaurant?")}</p>}
                 </div>
                 <button
                   className="outline"
                   disabled={busy}
                   onClick={() => select(d.id, replace === d.id)}
                 >
-                  {replace === d.id ? 'Replace' : '+ Add'}
+                  {t(replace === d.id ? 'Replace' : '+ Add')}
                 </button>
               </div>
             ))}
@@ -202,6 +202,7 @@ export function Tracker({
   cancel: () => void;
   map: () => void;
 }) {
+  const { t } = useLanguage();
   const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
   const index = steps.indexOf(order.status);
   return (
@@ -209,12 +210,11 @@ export function Tracker({
       <div className="between">
         <b className="inline">
           <Truck size={19} />
-          {order.status.replaceAll('_', ' ')}
+          {t(order.status).replaceAll('_', ' ')}
         </b>
         {index >= 0 && index < 2 && (
           <button className="edit" onClick={cancel}>
-            Cancel order
-          </button>
+            {t("Cancel order")} </button>
         )}
       </div>
       <small>
@@ -231,12 +231,12 @@ export function Tracker({
           ))}
         </div>
       )}
-      {order.events.at(-1)?.message}
+      {t(order.events.at(-1)?.message || '')}
       {order.route && index >= 0 && (
         <div className="mt-2">
           <button className="inline edit" onClick={map}>
             <MapPinned size={17} />
-            {order.status === 'DELIVERED' ? 'View route' : 'Live map'}
+            {t(order.status === 'DELIVERED' ? 'View route' : 'Live map')}
           </button>
         </div>
       )}
@@ -269,6 +269,7 @@ export function CartAndOrderPanel({
   count: number;
   children: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const [link, share] = useState('');
   const [note, notify] = useState('');
   async function group() {
@@ -283,8 +284,8 @@ export function CartAndOrderPanel({
     <>
       <div className="cart-title">
         <ShoppingBag />
-        Your cart <span>{count}</span>
-        <button className="mobile ml-auto" aria-label="Close cart" onClick={close}>
+        {t("Your cart")} <span>{count}</span>
+        <button className="mobile ml-auto" aria-label={t("Close cart")} onClick={close}>
           <X />
         </button>
       </div>
@@ -292,26 +293,25 @@ export function CartAndOrderPanel({
       {!cart?.items.length ? (
         <div className="empty">
           <div className="sprite basket" />
-          <h2>Your cart is empty</h2>
-          <p>Add dishes through chat or browse the menu.</p>
+          <h2>{t("Your cart is empty")}</h2>
+          <p>{t("Add dishes through chat or browse the menu.")}</p>
           <button className="outline" onClick={menu}>
             <Menu />
-            Browse menu
-          </button>
+            {t("Browse menu")} </button>
         </div>
       ) : (
         <section className="filled">
           <div className="between">
             <h3>{cart.restaurant?.name}</h3>
-            <small>{cart.eta_minutes} min</small>
+            <small>{cart.eta_minutes}  {t("min")}</small>
           </div>
           {cart.items.map((i) => (
             <div key={i.dish_id} className="dish">
               <div>
-                <strong>{i.name}</strong>
+                <strong>{t(i.name)}</strong>
                 <Labels dish={i} />
                 <small>
-                  ₹{i.unit_price} each · Spice {i.spice_level}/5
+                  ₹{i.unit_price}  {t("each · Spice")} {i.spice_level}/5
                 </small>
               </div>
               <div className="text-right">
@@ -319,7 +319,7 @@ export function CartAndOrderPanel({
                 <div className="stepper">
                   <button
                     disabled={busy}
-                    aria-label="Decrease"
+                    aria-label={t("Decrease")}
                     onClick={() => change(i.dish_id, i.quantity - 1)}
                   >
                     <Minus />
@@ -327,12 +327,12 @@ export function CartAndOrderPanel({
                   {i.quantity}
                   <button
                     disabled={busy}
-                    aria-label="Increase"
+                    aria-label={t("Increase")}
                     onClick={() => change(i.dish_id, i.quantity + 1)}
                   >
                     <Plus />
                   </button>
-                  <button disabled={busy} aria-label="Remove" onClick={() => change(i.dish_id, 0)}>
+                  <button disabled={busy} aria-label={t("Remove")} onClick={() => change(i.dish_id, 0)}>
                     <Trash2 />
                   </button>
                 </div>
@@ -341,12 +341,10 @@ export function CartAndOrderPanel({
           ))}
           <div className="between">
             <button className="edit" onClick={menu}>
-              Add dishes
-            </button>
+              {t("Add dishes")} </button>
             <button className="inline" onClick={group}>
               <Users size={17} />
-              Group link
-            </button>
+              {t("Group link")} </button>
           </div>
           {link && (
             <div className="between gap-2">
@@ -354,7 +352,7 @@ export function CartAndOrderPanel({
                 {link}
               </a>
               <button
-                aria-label="Copy link"
+                aria-label={t("Copy link")}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(link);
@@ -370,47 +368,43 @@ export function CartAndOrderPanel({
           )}
           {note}
           <div className="between">
-            <span>Subtotal</span>₹{cart.subtotal}
+            <span>{t("Subtotal")}</span>₹{cart.subtotal}
           </div>
           <div className="between">
-            <span>Delivery</span>Free
-          </div>
+            <span>{t("Delivery")}</span>{t("Free")} </div>
           <div className="between text-xl font-bold">
-            <span>Total</span>₹{cart.total_amount}
+            <span>{t("Total")}</span>₹{cart.total_amount}
           </div>
           <p className="muted">{cart.delivery_address}</p>
           {cart.restrictions?.max_total && (
-            <p className="muted">Cart limit ₹{cart.restrictions.max_total}</p>
+            <p className="muted">{t("Cart limit ₹")}{cart.restrictions.max_total}</p>
           )}
           {cart.budget_warning && (
-            <p className="warning">₹{cart.total_amount - cart.budget_limit} above your budget</p>
+            <p className="warning">₹{cart.total_amount - cart.budget_limit}  {t("above your budget")}</p>
           )}
           <button className="primary" disabled={busy} onClick={preview}>
-            Preview order
-          </button>
+            {t("Preview order")} </button>
         </section>
       )}
       <div className="preferences">
         <div className="between">
-          <h3>Your preferences</h3>
+          <h3>{t("Your preferences")}</h3>
           <button className="edit" onClick={profile}>
-            Edit
-          </button>
+            {t("Edit")} </button>
         </div>
         <div>
           <Leaf color="#46861a" />
-          {diets[user.diet]}
+          {t(diets[user.diet])}
         </div>
         <div>
           <ShieldCheck />
           {user.allergens.length
-            ? 'No ' +
-              user.allergens.map((a) => (a === 'peanut' ? 'peanuts' : a.replace('_', ' '))).join(', ')
-            : 'No allergens selected'}
+            ? t('No') + ' ' +
+              user.allergens.map((a) => t(a)).join(', ')
+            : t('No allergens selected')}
         </div>
         <div>
-          <Wallet />₹{user.default_budget} budget
-        </div>
+          <Wallet />₹{user.default_budget}  {t("budget")} </div>
       </div>
     </>
   );

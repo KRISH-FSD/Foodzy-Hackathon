@@ -1,5 +1,6 @@
 'use client';
 
+import { useConversation } from './useConversation';
 import { GenieFace } from './GenieFace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
@@ -144,7 +145,6 @@ function Workspace({
   const [mutating, wait] = useState(false);
   const [problem, fail] = useState('');
   const [speaking, speak] = useState(false);
-  const [listening, listen] = useState(false);
   const [invalid, invalidate] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const active = history.find((o) => !terminal.includes(o.status)) || history[0];
@@ -233,13 +233,11 @@ function Workspace({
     }),
     onFinish: async (msg) => {
       invalidate(false);
+      voice.reply(msg.content, speaking);
       await refresh();
-      if (speaking && window.speechSynthesis && msg.content) {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(msg.content));
-      }
     },
     onError: () => {
+      voice.stop();
       void refresh();
     },
   });
@@ -286,34 +284,15 @@ function Workspace({
       wait(false);
     }
   }
-  function mic() {
-    const w = window as unknown as Record<
-      string,
-      new () => {
-        lang: string;
-        start: () => void;
-        onresult: (e: { results: { transcript: string }[][] }) => void;
-        onerror: () => void;
-        onend: () => void;
-      }
-    >;
-    const Voice = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Voice) {
-      fail('Voice input needs a browser with speech recognition. Try Chrome or Edge.');
-      return;
-    }
-    const v = new Voice();
-    v.lang = 'en-IN';
-    listen(true);
-    v.onresult = (e) => setInput(e.results[0][0].transcript);
-    v.onerror = () => {
-      listen(false);
-      fail('Could not hear you. Check microphone access or type a message.');
-    };
-    v.onend = () => listen(false);
-    v.start();
-  }
-  const face = listening ? 'listening' : busy ? 'thinking' : 'ready';
+  const voice = useConversation(fail, setInput, (text) => {
+    if (ticket?.state && /^(yes|confirm|place|order it|haan|ha)\b/i.test(text)) {
+      voice.stop();
+      setInput(text);
+      fail('Check the total and tap Confirm or send your reply.');
+    } else send(text);
+  }, busy || !!modal || drawer);
+  const { listening, talking } = voice;
+  const face = talking ? 'speaking' : listening ? 'listening' : busy ? 'thinking' : 'ready';
   const tracker = active && <Tracker order={active} cancel={cancel} />;
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
@@ -360,7 +339,7 @@ function Workspace({
             className="inline"
             onClick={() => {
               if (!window.speechSynthesis) return fail('Voice replies are unavailable in this browser.');
-              window.speechSynthesis.cancel();
+              voice.stop();
               speak(!speaking);
             }}
           >
@@ -370,6 +349,7 @@ function Workspace({
             aria-label="New chat"
             title="New chat"
             onClick={() => {
+              voice.stop();
               setMessages([]);
               fail('');
               setInput('');
@@ -458,6 +438,21 @@ function Workspace({
         </section>
         <footer>
           {(error || problem) && <p role="alert">{problem || error?.message}</p>}
+          <div className="voice-controls">
+            <button className="inline" aria-pressed={voice.mode === 'live'}
+              disabled={voice.mode !== 'live' && (busy || !!input.trim())}
+              onClick={() => {
+                fail('');
+                if (voice.mode === 'live') voice.stop();
+                else voice.start('live');
+              }}>
+              <Mic size={15}/>{voice.mode === 'live' ? 'End voice' : 'Live voice'}
+            </button>
+            {voice.mode === 'live' && <span role="status">
+              {talking ? 'Speaking…' : listening ? 'Listening…' : busy ? 'Thinking…' : 'Paused'}
+            </span>}
+            {talking && <button className="edit" onClick={voice.stop}>Stop audio</button>}
+          </div>
           <form
             className="composer"
             onSubmit={(e) => {
@@ -472,7 +467,7 @@ function Workspace({
               onChange={(e) => setInput(e.target.value)}
               placeholder={listening ? 'Listening…' : 'Ask Genie to find your next meal…'}
             />
-            <button type="button" disabled={listening} onClick={mic} aria-label="Voice input">
+            <button type="button" disabled={busy || voice.mode === 'live'} onClick={() => voice.mode === 'dictate' ? voice.stop() : voice.start('dictate')} aria-label="Voice input">
               <Mic />
             </button>
             <button aria-label="Send" disabled={busy || !input.trim()}>

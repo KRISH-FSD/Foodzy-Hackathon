@@ -1,5 +1,6 @@
 'use client';
 
+import { GenieFace } from './GenieFace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import {
@@ -312,6 +313,7 @@ function Workspace({
     v.onend = () => listen(false);
     v.start();
   }
+  const face = listening ? 'listening' : busy ? 'thinking' : 'ready';
   const tracker = active && <Tracker order={active} cancel={cancel} />;
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', {
@@ -352,7 +354,7 @@ function Workspace({
       </header>
       <main className="chat">
         <div className="toolbar">
-          <Sparkle />
+          <GenieFace state={face} />
           <b>Genie chat</b>
           <button
             className="inline"
@@ -383,7 +385,7 @@ function Workspace({
         <section className="conversation">
           {!messages.length ? (
             <div className="welcome">
-              <div className="sprite mascot" />
+              <GenieFace state={face} hero />
               <h1>
                 What are you <em>craving?</em>
               </h1>

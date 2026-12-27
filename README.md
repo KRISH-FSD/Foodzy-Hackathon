@@ -30,6 +30,16 @@ The avatar opens login, signup or guest preferences. Each fresh browser gets an 
 5. Select **Group link** in a nonempty cart. A friend opens the link, enters a name and adds proposals. The host opens that same link to import once. The host’s restrictions filter the proposals. Anyone with the link can see participant names and proposed items. Share privately.
 6. The microphone transcribes a request for review. Voice replies use browser speech synthesis. Support varies with browser, microphone permission and secure context.
 
+### Interactive ordering
+
+- **Show picks** displays up to three ranked suggestions with allergens, prices and travel estimates. Choose one to add it through MCP and review the bill. Previous suggestions become inactive after the next chat turn.
+- **Snap & Order** accepts JPEG, PNG and WebP images up to 12 MB. The Camera button requests rear-camera capture on supporting phones. The browser runs [nitishbheema's 46-class Indian food ViT](https://huggingface.co/nitishbheema/vit-indian-food-46) with ONNX Runtime Web. The unmodified quantized model is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The first build or dev startup downloads a pinned, checksum-verified model. The first scan loads about 98 MB from this app. Photos stay in the browser. A prediction is a search suggestion only. Check the dish and ingredient labels before ordering.
+- **Live voice** uses browser speech recognition and speech synthesis in alternating turns. Use HTTPS or localhost, enable the microphone and choose a browser that supports both APIs. Browser vendors may process speech remotely. End voice or hide the tab to stop. A spoken checkout confirmation goes into the composer for review. The mic inside the composer still supports one-shot dictation.
+- **Genie** animates while listening, processing and speaking. The avatar respects reduced-motion preferences.
+- **Live map** opens a Leaflet view using OpenStreetMap tiles. Opening the map requests tiles for the area from OpenStreetMap. If tiles fail, the route and markers remain visible. Pickup and destination are saved with new orders. Rider motion follows a simulated straight line during the out-for-delivery step. Older orders without coordinates still show their timeline.
+
+For repeatable browser checks, start the app on port 3000 with the default simulator speed, install Python Playwright and its Chromium browser, then run `python scripts/interactive.py`. The scenarios cover photo inference, interactive cards, voice turns using simulated speech events, two-step approval, cancellation, delivery progress and map tile failure. They create isolated guest accounts and simulated orders. Screenshots go in the ignored `output/playwright` directory.
+
 ### Configuration
 
 Copy `.env.example` to `.env` at the root if you need overrides. Keep secrets out of Git.

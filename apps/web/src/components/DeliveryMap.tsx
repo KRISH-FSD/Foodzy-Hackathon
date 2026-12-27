@@ -15,6 +15,7 @@ function RouteView({ route, order }: { route: Route; order: OrderDetail }) {
   const marker = useRef<import('leaflet').Marker | null>(null);
   const fit = useRef<() => void>(() => {});
   const { pickup, drop } = route;
+  const position = useRef<Point>(pickup);
   const key = JSON.stringify([pickup, drop]);
   useEffect(() => {
     let closed = false;
@@ -47,7 +48,7 @@ function RouteView({ route, order }: { route: Route; order: OrderDetail }) {
               direction: 'bottom',
             });
         }
-        marker.current = L.marker(pickup, {
+        marker.current = L.marker(position.current, {
           title: 'Simulated rider',
           icon: L.divIcon({
             html: '<span style="display:grid;place-items:center;background:#fff;border:2px solid #f86d1b;border-radius:50%;width:38px;height:38px;font-size:23px">🛵</span>',
@@ -78,10 +79,11 @@ function RouteView({ route, order }: { route: Route; order: OrderDetail }) {
               )
             : 0;
       setProgress(Math.round(t * 100));
-      const position = pickup.map((n, i) => n + (drop[i] - n) * t) as Point;
-      marker.current?.setLatLng(position);
+      position.current = pickup.map((n, i) => n + (drop[i] - n) * t) as Point;
+      marker.current?.setLatLng(position.current);
     }
     update();
+    if (order.status !== 'OUT_FOR_DELIVERY') return;
     const timer = window.setInterval(update, 200);
     return () => clearInterval(timer);
   }, [key, order.updated_at, order.status, route.stepMs]);

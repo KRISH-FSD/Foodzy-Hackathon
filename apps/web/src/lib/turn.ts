@@ -43,7 +43,12 @@ export async function runTurn(
   const kit = await connectMcpToolkit(backend, token);
   const calls: string[] = [];
   let metrics = { provider: 'local', modelName: 'Genie rules v1', promptTokens: 0, completionTokens: 0 };
-  const done = (kind: Outcome, text: string, next?: Pending) => ({ kind, text, next, calls, metrics });
+  let cards: Array<{
+    name: string; shop: string; price: number; eta: number; rating: number;
+    allergens: string[]; diet: string; spice: number;
+    args: { dish_id: string; quantity: number; max_total?: number; cart_diet?: string; exclude_allergens: string[] };
+  }> = [];
+  const done = (kind: Outcome, text: string, next?: Pending) => ({ kind, text, next, calls, metrics, cards });
   async function call(name: string, args: Record<string, unknown> = {}) {
     const id = crypto.randomUUID();
     calls.push(name);
@@ -292,6 +297,12 @@ export async function runTurn(
     );
     const label = ({ d, r }: { d: Dish; r: Restaurant }) =>
       `${d.name} at ${r.name} · ₹${d.price} · ${d.eta_minutes} min`;
+    const card = ({r, d}: typeof exact[number]) => ({
+      shop: r.name, name: d.name, price: d.price, rating: d.rating, eta: d.eta_minutes,
+      allergens: d.allergens, diet: d.jain_friendly ? 'Jain' : d.veg_type, spice: d.spice_level,
+      args: {dish_id: d.id, quantity, max_total: budget || undefined,
+        cart_diet: filters.diet, exclude_allergens: avoid},
+    });
     if (!exact.length) {
       const other = await call('search_restaurants', {
         ...filters,
@@ -304,6 +315,7 @@ export async function runTurn(
         .flatMap((r) => r.matching_safe_dishes.map((d) => ({ r, d })))
         .filter(({ d }) => fits(d))
         .sort((a, b) => rank(a.r, a.d) - rank(b.r, b.d) || b.d.rating - a.d.rating)[0];
+      if (alt) cards = [card(alt)];
       const excluded = [...new Set([...user.allergens, ...avoid])];
       const reason = `I couldn’t find ${query || filters.cuisine || 'a match'} in ${user.city} for your ${user.diet} preferences${excluded.length ? ' excluding ' + excluded.join(', ') : ''}.`;
       return done(
@@ -311,8 +323,10 @@ export async function runTurn(
         reason + (alt ? ` Try ${label(alt)} instead?` : ' Would you like to change the search?'),
       );
     }
-    if (/^(show|find|browse|suggest|recommend|list|what |options)/.test(text))
+    if (/^(show|find|browse|suggest|recommend|list|what |options)/.test(text)) {
+      cards = exact.slice(0, 3).map(card);
       return done('options', exact.slice(0, 3).map(label).join('\n') + '\nWhich dish would you like?');
+    }
     const { r, d } = exact[0];
     if (cart.restaurant && cart.restaurant.id !== r.id)
       return done(

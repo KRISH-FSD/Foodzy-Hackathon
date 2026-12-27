@@ -90,6 +90,7 @@ export async function POST(req: Request) {
         stream.write(formatDataStreamPart('text', chunk));
         await new Promise((resolve) => setTimeout(resolve, 14));
       }
+      if (reply.cards.length) stream.writeMessageAnnotation({cards: reply.cards});
       if (reply.next)
         stream.writeMessageAnnotation({
           state: { ...reply.next },

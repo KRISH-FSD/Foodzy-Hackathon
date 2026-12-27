@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversation } from './useConversation';
+import { FoodCards } from './FoodCards';
 import { GenieFace } from './GenieFace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
@@ -381,6 +382,7 @@ function Workspace({
                 ))}
               </div>
               <div className="quick">
+                <button onClick={() => send('Suggest lunch under ₹500')}><Sparkle size={16}/>Show picks</button>
                 <button onClick={() => send('A ' + meal + ' under ₹300')}>
                   <Leaf color="#488b22" />
                   Under ₹300
@@ -417,6 +419,12 @@ function Workspace({
                     ) : null,
                   )}
                   <p>{m.content}</p>
+                  {m.role === 'assistant' && <FoodCards annotation={m.annotations?.at(-1)}
+                    busy={busy || m.id !== last?.id}
+                    add={async (args) => {
+                      await change(args);
+                      send('Preview order');
+                    }}/>}
                 </article>
               ))}
               {ticket?.state && (

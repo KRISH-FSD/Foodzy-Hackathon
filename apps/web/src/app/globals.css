@@ -261,6 +261,8 @@ em {
   height: 1.18em;
 }
 .quick {
+  flex-wrap: wrap;
+  justify-content: center;
   margin-top: 2.4vh;
   width: 94%;
   gap: 1.65vw;

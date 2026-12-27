@@ -1,6 +1,7 @@
 'use client';
 
 import { useConversation } from './useConversation';
+import { PhotoSearch } from './PhotoSearch';
 import { FoodCards } from './FoodCards';
 import { GenieFace } from './GenieFace';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +10,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   Bike,
+  Camera,
   ChevronDown,
   History,
   Leaf,
@@ -138,7 +140,7 @@ function Workspace({
   save,
   logout,
 }: Session & { save: (token: string, user: UserProfile) => void; logout: () => void }) {
-  const [modal, show] = useState<'profile' | 'menu' | 'orders'>();
+  const [modal, show] = useState<'profile' | 'menu' | 'orders' | 'photo'>();
   const [drawer, toggle] = useState(false);
   const [cuisine, filter] = useState('');
   const [cart, setCart] = useState<CartState | null>(null);
@@ -447,6 +449,9 @@ function Workspace({
         <footer>
           {(error || problem) && <p role="alert">{problem || error?.message}</p>}
           <div className="voice-controls">
+            <button className="inline" disabled={busy} onClick={() => {voice.stop(); show('photo');}}>
+              <Camera size={15}/>Snap &amp; Order
+            </button>
             <button className="inline" aria-pressed={voice.mode === 'live'}
               disabled={voice.mode !== 'live' && (busy || !!input.trim())}
               onClick={() => {
@@ -509,6 +514,7 @@ function Workspace({
           {drawer && problem && <p role="alert">{problem}</p>}
         </CartAndOrderPanel>
       </aside>
+      {modal === 'photo' && <PhotoSearch close={() => show(undefined)} search={term => send('Find ' + term)}/>}
       {modal === 'profile' && (
         <AuthProfileModal
           token={token}

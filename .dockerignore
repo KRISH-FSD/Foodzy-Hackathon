@@ -1,4 +1,5 @@
 .git
+apps/web/public/vision
 **/node_modules
 **/.next
 **/dist

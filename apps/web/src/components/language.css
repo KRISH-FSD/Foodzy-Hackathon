@@ -1,7 +1,4 @@
-.languages{display:inline-flex;align-items:center;gap:6px;position:relative;border:1px solid #ddd2cc;border-radius:99px;padding:6px 12px;font-size:13.5px;cursor:pointer;font-weight:700;background:white}
-.languages select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.languages option{color:#161525;background:white}
-.languages:focus-within{outline:3px solid #6da4ff}
+.languages{display:inline-flex;align-items:center;position:relative}
 .top .languages{margin-inline-start:auto}
 .top .orders{margin-left:0}
 html:not([lang=en]) .welcome h1{font-size:clamp(22px,2.5vw,34px);line-height:1.38;letter-spacing:0}
@@ -10,5 +7,18 @@ html:not([lang=en]) .toolbar{flex-wrap:wrap;gap:8px}
 html:not([lang=en]) .toolbar b{font-size:1.08em;margin:0}
 html:not([lang=en]) .cuisines span{line-height:1.4;overflow-wrap:anywhere}
 [dir=rtl] .messages pre{direction:ltr;text-align:left}
-@media(max-width:820px){.top .languages{border:none;padding:5px}.languages.compact span{display:none}.top .languages svg{width:21px;height:21px}.top .languages{margin-inline-start:auto}.top .orders{margin-left:0}}
-@media(max-width:430px){.top{gap:9px}.top .languages{position:absolute;bottom:3px;right:14px}.top .languages span{display:block}.top .orders{margin-left:auto}.top .languages svg{height:15px;width:15px}.top .languages{font-size:12px;padding:4px}}
+@media(max-width:820px){
+  .languages.compact .compact-hide-label,.languages.compact .ui-select-chevron{display:none}
+  .languages.compact .ui-select-trigger{padding:6px 8px;border-color:transparent;background:transparent}
+  .languages.compact .ui-select-leading svg{width:20px;height:20px}
+  .top .languages{margin-inline-start:auto}
+  .top .orders{margin-left:0}
+}
+@media(max-width:430px){
+  .top{gap:9px}
+  .top .languages{position:absolute;bottom:3px;right:14px}
+  .languages.compact .compact-hide-label{display:inline}
+  .top .orders{margin-left:auto}
+  .languages.compact .ui-select-leading svg{height:15px;width:15px}
+  .languages.compact .ui-select-trigger{font-size:12px;padding:3px 6px;min-height:26px}
+}

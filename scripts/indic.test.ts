@@ -48,3 +48,10 @@ test('protect quantities, exclusions and rupee caps across scripts',async()=>{
    assert.ok(plan.avoid.includes('peanut'),message);
  }
 });
+test('tanglish ETA is never mistaken for dish quantity',async()=>{
+ const {message}=await prepareRequest('dosaorder panu buddy 25 nimusham kula vara mari','en');
+ const plan=await interpret(message,null);
+ assert.equal(plan.filters.query,'dosa',message);
+ assert.equal(plan.filters.max_eta,25,message);
+ assert.equal(plan.quantity,1,message);
+});

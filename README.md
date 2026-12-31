@@ -100,12 +100,12 @@ Run `npm run eval` from the root. The default is all 40 prompts. EVAL_LIMIT can 
 
 | Measurement | Observed value |
 | --- | --- |
-| Start UTC | 2026-12-26T17:53:16.300Z |
+| Start UTC | 2026-12-31T07:20:34.519Z |
 | Provider and model | local / Genie rules v1 |
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
-| Average MCP calls per intent | 3.55 |
-| Average and p95 latency | 94 ms and 147 ms |
+| Average MCP calls per intent | 3.525 |
+| Average and p95 latency | 99 ms and 136 ms |
 | Model tokens in and out | 0 and 0 |
 | Model cost | USD 0, excluding compute and hosting |
 

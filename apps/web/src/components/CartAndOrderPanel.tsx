@@ -4,7 +4,9 @@ import { normalizeRequest } from '@/lib/indic';
 import { useLanguage } from '@/components/Language';
 import { useState, useEffect } from 'react';
 import {
+  ArrowLeft,
   Menu,
+  Search,
   ShoppingBag,
   Minus,
   Plus,
@@ -22,6 +24,7 @@ import { diets, request, tool } from '@/lib/client';
 import type { CartState, OrderDetail, UserProfile } from '@/lib/types';
 import { MapPinned } from 'lucide-react';
 import { Dialog } from './AuthProfileModal';
+import { ModernSelect } from './Select';
 
 type Dish = {
   id: string;
@@ -53,18 +56,22 @@ function Labels({ dish }: { dish: Pick<Dish, 'veg_type' | 'jain_friendly' | 'all
   );
 }
 
-export function FoodMenu({
+export function MenuBrowser({
   token,
   cuisine,
-  close,
+  onCuisineChange,
+  cartItems = [],
   add,
   busy,
+  inline = false,
 }: {
   token: string;
   cuisine: string;
-  close: () => void;
+  onCuisineChange?: (next: string) => void;
+  cartItems?: Array<{ dish_id: string; quantity: number }>;
   add: (dish: string, replace: boolean) => Promise<void>;
   busy: boolean;
+  inline?: boolean;
 }) {
   const { t, words } = useLanguage();
   const [filter, setFilter] = useState(cuisine);
@@ -74,6 +81,14 @@ export function FoodMenu({
   const [error, fail] = useState('');
   const [loading, wait] = useState(true);
   const [replace, ask] = useState('');
+  const [addingId, setAddingId] = useState('');
+  const [addedId, setAddedId] = useState('');
+
+  useEffect(() => {
+    setFilter(cuisine);
+    open(undefined);
+  }, [cuisine]);
+
   useEffect(() => {
     let active = true;
     wait(true);
@@ -81,10 +96,10 @@ export function FoodMenu({
     ask('');
     const timer = setTimeout(async () => {
       try {
-        const normalized=normalizeRequest(query,words);
+        const normalized = normalizeRequest(query, words);
         const result = detail
-          ? await tool(token, 'get_menu', { restaurant_id: detail.id, query:normalized })
-          : await tool(token, 'search_restaurants', { cuisine: filter, query:normalized, limit: 30 });
+          ? await tool(token, 'get_menu', { restaurant_id: detail.id, query: normalized })
+          : await tool(token, 'search_restaurants', { cuisine: filter, query: normalized, limit: 30 });
         if (active)
           set(detail ? [{ ...detail, matching_safe_dishes: result.dishes }] : result.restaurants);
       } catch (e) {
@@ -98,99 +113,254 @@ export function FoodMenu({
       clearTimeout(timer);
     };
   }, [token, filter, query, detail, words]);
+
+  function pickCuisine(next: string) {
+    setFilter(next);
+    onCuisineChange?.(next);
+  }
+
   async function select(id: string, confirmed = false) {
     fail('');
+    setAddingId(id);
     try {
       await add(id, confirmed);
-      close();
+      ask('');
+      setAddedId(id);
+      setTimeout(() => setAddedId((prev) => (prev === id ? '' : prev)), 1400);
     } catch (e) {
       if ((e as Error).message.includes('replace_cart')) ask(id);
       else fail((e as Error).message);
+    } finally {
+      setAddingId('');
     }
   }
+
+  const counts = new Map(cartItems.map((item) => [item.dish_id, item.quantity]));
+
   return (
-    <Dialog title={detail?.name || t('Browse menu')} close={close}>
-      <div className="pair settings mb-4">
-        <input
-          aria-label={t("Search menu")}
-          placeholder={t("Search dishes")}
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        {detail ? (
-          <button
-            className="outline"
-            onClick={() => {
-              open(undefined);
-              search('');
-            }}
-          >
-            {t("All restaurants")} </button>
-        ) : (
-          <select aria-label={t("Cuisine")} value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">{t("All cuisines")}</option>
-            {CUISINES.map((c) => (
-              <option key={c} value={c}>{t(c)}</option>
-            ))}
-          </select>
+    <div className={inline ? 'menu-browser inline-browser' : 'menu-browser'}>
+      {inline && (
+        <div className="menu-browser-head">
+          <div>
+            <h2>{detail ? detail.name : t('Browse menu')}</h2>
+            <p className="muted">
+              {detail
+                ? `${detail.cuisine} · ★ ${detail.rating}`
+                : t('Pick dishes matched to your city, diet, and allergy preferences.')}
+            </p>
+          </div>
+          {detail && (
+            <button
+              type="button"
+              className="outline inline"
+              onClick={() => {
+                open(undefined);
+                search('');
+              }}
+            >
+              <ArrowLeft size={15} />
+              {t('All restaurants')}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="menu-controls">
+        <div className="menu-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            aria-label={t('Search menu')}
+            placeholder={t('Search dishes…')}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="menu-clear"
+              aria-label={t('Clear search')}
+              onClick={() => search('')}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {!inline && (
+          detail ? (
+            <button
+              type="button"
+              className="outline"
+              onClick={() => {
+                open(undefined);
+                search('');
+              }}
+            >
+              {t('All restaurants')}
+            </button>
+          ) : (
+            <ModernSelect
+              variant="field"
+              ariaLabel={t('Cuisine')}
+              value={filter}
+              options={[
+                { value: '', label: t('All cuisines') },
+                ...CUISINES.map((c) => ({ value: c, label: t(c) })),
+              ]}
+              onChange={pickCuisine}
+            />
+          )
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {loading ? (
-        'Searching…'
-      ) : !restaurants.some((r) => r.matching_safe_dishes.length) ? (
-        <div className="my-6">
-          <p>{t("No matching dishes for your preferences here.")}</p>
+
+      {inline && !detail && (
+        <div className="cuisine-chips" role="group" aria-label={t('Cuisine filters')}>
           <button
+            type="button"
+            className={'cuisine-chip' + (!filter ? ' active' : '')}
+            onClick={() => pickCuisine('')}
+          >
+            {t('All cuisines')}
+          </button>
+          {CUISINES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={'cuisine-chip' + (filter === c ? ' active' : '')}
+              onClick={() => pickCuisine(c)}
+            >
+              {t(c)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && <p role="alert">{error}</p>}
+
+      {loading ? (
+        <p className="menu-empty">{t('Searching…')}</p>
+      ) : !restaurants.some((r) => r.matching_safe_dishes.length) ? (
+        <div className="menu-empty">
+          <p>{t('No matching dishes for your preferences here.')}</p>
+          <button
+            type="button"
             className="edit mt-3"
             onClick={() => {
               search('');
-              setFilter('');
+              pickCuisine('');
               open(undefined);
             }}
           >
-            {t("Explore all cuisines")} </button>
+            {t('Explore all cuisines')}
+          </button>
         </div>
       ) : (
-        restaurants.map((r) => (
-          <section className="mb-5" key={r.id}>
-            {!detail && (
-              <div className="between">
-                <strong>
-                  {r.name} · ★ {r.rating}
-                </strong>
-                <button
-                  className="edit"
-                  onClick={() => {
-                    open(r);
-                    search('');
-                  }}
-                >
-                  {t("Full menu")} </button>
-              </div>
-            )}
-            {r.matching_safe_dishes.map((d) => (
-              <div className="dish" key={d.id}>
-                <div>
-                  <strong>{t(d.name)}</strong>
-                  <Labels dish={d} />
-                  <small>
-                    ₹{d.price} · {d.eta_minutes}  {t("min · Spice")} {d.spice_level}/5
-                  </small>
-                  {replace === d.id && <p>{t("Replace the cart from another restaurant?")}</p>}
+        <div className="menu-list">
+          {restaurants
+            .filter((r) => r.matching_safe_dishes.length)
+            .map((r) => (
+              <section className="menu-restaurant" key={r.id}>
+                {!detail && (
+                  <div className="menu-restaurant-head">
+                    <div>
+                      <strong>{r.name}</strong>
+                      <small>
+                        {t(r.cuisine)} · ★ {r.rating}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="edit"
+                      onClick={() => {
+                        open(r);
+                        search('');
+                      }}
+                    >
+                      {t('Full menu')}
+                    </button>
+                  </div>
+                )}
+                <div className={inline ? 'menu-grid' : 'menu-stack'}>
+                  {r.matching_safe_dishes.map((d) => {
+                    const qty = counts.get(d.id) ?? 0;
+                    const isReplacing = replace === d.id;
+                    const isAdding = addingId === d.id;
+                    const isAdded = addedId === d.id;
+                    return (
+                      <article className={'menu-card' + (qty > 0 ? ' in-cart' : '')} key={d.id}>
+                        <div className="menu-card-body">
+                          <div className="menu-card-top">
+                            <strong>{t(d.name)}</strong>
+                            <span className="menu-price">₹{d.price}</span>
+                          </div>
+                          <Labels dish={d} />
+                          <small>
+                            {d.eta_minutes} {t('min · Spice')} {d.spice_level}/5
+                          </small>
+                          {isReplacing && (
+                            <p className="menu-replace-note">
+                              {t('Replace the cart from another restaurant?')}
+                            </p>
+                          )}
+                        </div>
+                        <div className="menu-card-foot">
+                          {qty > 0 && (
+                            <span className="menu-qty-pill">
+                              {t('In cart')}: {qty}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className={'menu-add-btn ' + (isReplacing ? 'primary' : 'outline')}
+                            disabled={busy || isAdding}
+                            onClick={() => select(d.id, isReplacing)}
+                          >
+                            {isReplacing
+                              ? t('Replace')
+                              : isAdded
+                                ? t('Added')
+                                : qty > 0
+                                  ? t('+ Add more')
+                                  : t('+ Add')}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-                <button
-                  className="outline"
-                  disabled={busy}
-                  onClick={() => select(d.id, replace === d.id)}
-                >
-                  {t(replace === d.id ? 'Replace' : '+ Add')}
-                </button>
-              </div>
+              </section>
             ))}
-          </section>
-        ))
+        </div>
       )}
+    </div>
+  );
+}
+
+export function FoodMenu({
+  token,
+  cuisine,
+  close,
+  add,
+  busy,
+}: {
+  token: string;
+  cuisine: string;
+  close: () => void;
+  add: (dish: string, replace: boolean) => Promise<void>;
+  busy: boolean;
+}) {
+  const { t } = useLanguage();
+  return (
+    <Dialog title={t('Browse menu')} close={close}>
+      <MenuBrowser
+        token={token}
+        cuisine={cuisine}
+        busy={busy}
+        add={async (dish, replace) => {
+          await add(dish, replace);
+          close();
+        }}
+      />
     </Dialog>
   );
 }
@@ -207,6 +377,13 @@ export function Tracker({
   const { t } = useLanguage();
   const steps = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
   const index = steps.indexOf(order.status);
+  const paymentLabels: Record<string, string> = {
+    upi: 'UPI',
+    card: 'Card',
+    bank: 'Bank',
+    cod: 'Cash on Delivery',
+  };
+  const payLabel = order.payment_method ? paymentLabels[order.payment_method] || '' : '';
   return (
     <section className="tracker" aria-live="polite">
       <div className="between">
@@ -221,6 +398,7 @@ export function Tracker({
       </div>
       <small>
         {order.restaurant_name} · {order.order_id} · ₹{order.total_amount}
+        {payLabel ? ` · ${t(payLabel)}` : ''}
       </small>
       {index >= 0 && (
         <div className="flex gap-1 my-2">

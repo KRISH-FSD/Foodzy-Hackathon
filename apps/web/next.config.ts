@@ -3,9 +3,11 @@ import dotenv from 'dotenv';
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
-const nextConfig: NextConfig = {
-  distDir: process.env.NEXT_DIST_DIR || '.next',
+const nextConfig = (phase: string): NextConfig => ({
+  // A production build cleans its output directory, including any live dev chunks.
+  distDir: process.env.NEXT_DIST_DIR || (phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
   devIndicators: false,
   transpilePackages: ['@twiggy/shared'],
   async headers() {
@@ -76,6 +78,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-};
+});
 
 export default nextConfig;

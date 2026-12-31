@@ -1,5 +1,6 @@
 import { createDataStreamResponse, formatDataStreamPart } from 'ai';
 import { createHmac, randomBytes } from 'node:crypto';
+import { PaymentMethodEnum } from '@twiggy/shared';
 import { z } from 'zod';
 import { prepareRequest, localizedReply } from '@/lib/indic';
 import { resolveLanguageModelCandidates } from '@/lib/genie-agent';
@@ -24,7 +25,9 @@ export function GET() {
 
 export const maxDuration = 60;
 const backend = process.env.BACKEND_URL || 'http://127.0.0.1:4000';
-const secret = process.env.JWT_SECRET || randomBytes(48);
+const globalForSecret = globalThis as typeof globalThis & { __twiggyChatSecret?: Buffer };
+const secret =
+  process.env.JWT_SECRET || (globalForSecret.__twiggyChatSecret ??= randomBytes(48));
 const sign = (id: string, state: Pending) =>
   createHmac('sha256', secret)
     .update(JSON.stringify(['genie-checkout', id, state]))
@@ -32,6 +35,7 @@ const sign = (id: string, state: Pending) =>
 
 const input = z.object({
   language: z.string().max(16).optional(),
+  payment_method: PaymentMethodEnum.optional(),
   messages: z
     .array(
       z.object({
@@ -48,6 +52,7 @@ const ticket = z.object({
     total_amount: z.number(),
     requires_high_value_confirm: z.boolean(),
     second: z.boolean().optional(),
+    payment_method: PaymentMethodEnum.optional(),
   }),
   signature: z.string(),
 });
@@ -105,6 +110,7 @@ export async function POST(req: Request) {
             );
         },
         recent,
+        data.data.payment_method,
       );
       const answer=localizedReply(reply.text,reply.kind,lang,words);
       for (const chunk of answer.match(/\S+\s*/g) || []) {

@@ -1,3 +1,5 @@
+import type { PaymentMethod } from '@twiggy/shared';
+
 export interface UserProfile {
   id: string;
   email: string | null;
@@ -59,6 +61,7 @@ export interface OrderDetail {
   restaurant_id: string;
   restaurant_name: string;
   status: string;
+  payment_method?: PaymentMethod;
   subtotal: number;
   delivery_fee: number;
   total_amount: number;

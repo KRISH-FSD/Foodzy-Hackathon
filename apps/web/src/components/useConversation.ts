@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { speechCode } from '@/lib/language';
-import { localSpeech } from '@/lib/localSpeech';
+import {
+  isKokoroReady,
+  KOKORO_SUPPORTED_LANGS,
+  KOKORO_VOICES,
+  preloadKokoro,
+  speakWithKokoro,
+  subscribeKokoroStatus,
+} from '@/lib/kokoroSpeech';
 import { spoken } from './spoken';
 import { useLanguage } from './Language';
 
+export type TtsEngine = 'kokoro' | 'browser';
+
 type Recognition = {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   start(): void;
+  stop(): void;
   abort(): void;
   onresult(event: { results: { isFinal?: boolean; 0: { transcript: string } }[] }): void;
   onerror(event: { error: string }): void;
@@ -31,22 +42,58 @@ export function useConversation(
   const [error, warn] = useState('');
   const [partial, caption] = useState('');
   const [voices, list] = useState<SpeechSynthesisVoice[]>([]);
-  const [voice, choose] = useState('');
-  const [speed, rate] = useState(1);
-  const [browserMode, setBrowserMode] = useState(false);
-  const [automatic, detect] = useState(false);
-  const supported = ['en','ta','hi','ta-Latn','hi-Latn'].includes(lang);
-  const local = supported && !browserMode;
+  const [voice, setVoice] = useState('');
+  const [speed, setSpeed] = useState(1);
+  const [ttsEngine, setTtsEngine] = useState<TtsEngine>('kokoro');
+  const [kokoroVoice, setKokoroVoice] = useState<string>(KOKORO_VOICES[0].id);
+  const [kokoroReady, setKokoroReady] = useState(false);
+  const [ttsProgress, setTtsProgress] = useState<number | null>(null);
+  const lastCaption = useRef('');
   useEffect(() => {
-    setBrowserMode(localStorage.getItem('genie.speech') === 'browser');
+    const savedEngine = localStorage.getItem('genie.tts.engine');
+    if (savedEngine === 'kokoro' || savedEngine === 'browser') setTtsEngine(savedEngine);
+    const savedKokoroVoice = localStorage.getItem('genie.tts.kokoroVoice');
+    if (savedKokoroVoice && KOKORO_VOICES.some((v) => v.id === savedKokoroVoice)) {
+      setKokoroVoice(savedKokoroVoice);
+    }
+    const savedBrowserVoice = localStorage.getItem('genie.tts.browserVoice');
+    if (savedBrowserVoice) setVoice(savedBrowserVoice);
+    const savedSpeed = Number(localStorage.getItem('genie.tts.speed'));
+    if (Number.isFinite(savedSpeed) && savedSpeed >= 0.7 && savedSpeed <= 1.3) {
+      setSpeed(savedSpeed);
+    }
+    setKokoroReady(isKokoroReady());
+    return subscribeKokoroStatus(({ ready, percent }) => {
+      setKokoroReady(ready);
+      setTtsProgress(ready ? null : percent);
+    });
   }, []);
-  function browserSpeech(value: boolean) {
-    localStorage.setItem('genie.speech', value ? 'browser' : 'local');
-    setBrowserMode(value);
-    warn('');
-    caption('');
-    mute(false);
+  function choose(value: string) {
+    setVoice(value);
+    if (value) localStorage.setItem('genie.tts.browserVoice', value);
+    else localStorage.removeItem('genie.tts.browserVoice');
   }
+  function rate(value: number) {
+    setSpeed(value);
+    localStorage.setItem('genie.tts.speed', String(value));
+  }
+  function chooseTtsEngine(engine: TtsEngine) {
+    setTtsEngine(engine);
+    localStorage.setItem('genie.tts.engine', engine);
+    if (engine === 'kokoro' && KOKORO_SUPPORTED_LANGS.has(lang)) {
+      void preloadKokoro().catch(() => {});
+    }
+  }
+  function chooseKokoroVoice(id: string) {
+    setKokoroVoice(id);
+    localStorage.setItem('genie.tts.kokoroVoice', id);
+  }
+  function warmKokoro() {
+    if (ttsEngine === 'kokoro' && KOKORO_SUPPORTED_LANGS.has(lang)) {
+      void preloadKokoro().catch(() => {});
+    }
+  }
+  const waiting = useRef(false);
   const [cloud, enable] = useState(false);
   const [available, offer] = useState(false);
   const [transcribing, wait] = useState(false);
@@ -110,21 +157,61 @@ export function useConversation(
   }, []);
 
   useEffect(() => {
-    if (mode === 'live')
+    if (mode === 'live') {
       void fetch('/api/speech')
         .then((r) => r.json())
         .then((d) => offer(!!d.enabled))
         .catch(() => offer(false));
-  }, [mode]);
+      if (ttsEngine === 'kokoro' && KOKORO_SUPPORTED_LANGS.has(lang)) {
+        void preloadKokoro().catch(() => {});
+      }
+    }
+  }, [mode, ttsEngine, lang]);
 
   useEffect(() => {
-    choose('');
     interrupt();
     caption('');
     warn('');
   }, [lang]);
 
-  async function reply(message: string, read: boolean) {
+  function pickBrowserVoice() {
+    const exact = matching.find((v) => v.voiceURI === voice);
+    if (exact) return exact;
+    const score = (v: SpeechSynthesisVoice) => {
+      let s = 0;
+      if (/natural|neural|online/i.test(v.name)) s += 50;
+      else if (/google|enhanced|premium/i.test(v.name)) s += 30;
+      if (v.lang.toLowerCase() === locale.toLowerCase()) s += 20;
+      else if (v.lang.toLowerCase().includes('-in')) s += 12;
+      if (!v.localService) s += 8;
+      return s;
+    };
+    return [...matching].sort((a, b) => score(b) - score(a))[0];
+  }
+
+  function speakBrowser(text: string, signal: AbortSignal, done: () => void) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      done();
+      problem('Voice unavailable');
+      return;
+    }
+    const line = new SpeechSynthesisUtterance(text);
+    line.lang = locale;
+    const best = pickBrowserVoice();
+    if (best) line.voice = best;
+    line.rate = speed * 0.98;
+    line.pitch = 1.02;
+    line.onend = done;
+    line.onerror = () => {
+      if (!signal.aborted) {
+        done();
+        problem('Voice unavailable');
+      }
+    };
+    window.speechSynthesis.speak(line);
+  }
+
+  async function reply(message: string, read: boolean, forceKokoro = false) {
     if ((!read && current.current.mode !== 'live') || !message) return;
     interrupt();
     const controller = new AbortController();
@@ -170,33 +257,26 @@ export function useConversation(
         warn('Voice unavailable');
       }
     }
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      done();
-      problem('Voice unavailable');
-      return;
-    }
-    const line = new SpeechSynthesisUtterance(text);
-    line.lang = locale;
-    const best =
-      matching.find((v) => v.voiceURI === voice) ||
-      matching.find((v) => /natural|neural|enhanced|premium/i.test(v.name)) ||
-      matching.find((v) => v.lang === locale) ||
-      matching[0];
-    if (best) line.voice = best;
-    line.rate = speed * 0.97;
-    line.pitch = 1;
-    line.onend = done;
-    line.onerror = () => {
-      if (!signal.aborted) {
+    const useKokoro = ttsEngine === 'kokoro' && KOKORO_SUPPORTED_LANGS.has(lang);
+    if (useKokoro && (isKokoroReady() || forceKokoro)) {
+      try {
+        await speakWithKokoro({ text, voice: kokoroVoice, speed, signal });
         done();
-        problem('Voice unavailable');
+        return;
+      } catch {
+        if (signal.aborted) return;
       }
-    };
-    window.speechSynthesis.speak(line);
+    } else if (useKokoro) {
+      void preloadKokoro().catch(() => {});
+    }
+    speakBrowser(text, signal, done);
   }
 
   useEffect(() => {
     if (mode === 'off' || paused || talking || muted || settings) return;
+    // Recognition sends full snapshots. Keep the callback bound to the typed
+    // draft at session start, including across browser microphone restarts.
+    const updateDictation = current.current.draft;
     const ctl = new AbortController();
     const { signal } = ctl;
     let closed = false;
@@ -214,7 +294,7 @@ export function useConversation(
       end();
       caption('');
       if (mode === 'dictate') {
-        current.current.draft(text);
+        updateDictation(text);
         start('off');
       } else current.current.send(text);
     }
@@ -274,28 +354,6 @@ export function useConversation(
         wait(false);
       };
     }
-    if (local) {
-      const release = localSpeech(automatic ? 'auto' : lang, {
-        status: caption, listening: listen, processing: wait,
-        result(text, review) {
-          if (signal.aborted || current.current.mode !== mode || document.hidden) return;
-          if (review && text) {
-            stop();
-            current.current.draft(text);
-            current.current.fail('Please check the dish and quantity before sending.');
-          } else accept(text);
-        },
-        error(reason) {
-          caption('');
-          end(reason);
-        },
-      });
-      return () => {
-        ctl.abort();
-        release();
-        caption('');
-      };
-    }
     const browser = window as unknown as Record<string, new () => Recognition>;
     const Voice = browser.SpeechRecognition || browser.webkitSpeechRecognition;
     if (!Voice) {
@@ -304,79 +362,189 @@ export function useConversation(
       return;
     }
 
+    const SILENCE_COMMIT_MS = 4500;
+    const MAX_EMPTY_RETRIES = 3;
     let active: Recognition | undefined;
     let retry: number | undefined;
+    let silenceTimer: number | undefined;
     let retries = 0;
+    let committed = '';
+    let currentFinal = '';
+    let currentInterim = '';
+    let hadUnfinalized = false;
+    let committing = false;
+
+    const fullText = () =>
+      [committed, currentFinal, currentInterim]
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    function clearSilence() {
+      if (silenceTimer !== undefined) {
+        window.clearTimeout(silenceTimer);
+        silenceTimer = undefined;
+      }
+    }
+
+    function finishUtterance() {
+      clearSilence();
+      window.clearTimeout(retry);
+      const text = fullText();
+      if (!text) return;
+      if (mode === 'dictate') {
+        end();
+        caption('');
+        updateDictation(text);
+        start('off');
+      } else if (hadUnfinalized || currentInterim) {
+        // Keep unfinalized speech editable instead of auto-submitting an incomplete order.
+        end();
+        stop();
+        caption('');
+        current.current.draft(text);
+      } else {
+        accept(text);
+      }
+    }
+
+    function scheduleCommit() {
+      clearSilence();
+      silenceTimer = window.setTimeout(() => {
+        if (closed || signal.aborted || document.hidden) return;
+        committing = true;
+        if (active) {
+          // Stop gracefully first so the browser can flush any trailing interim transcript.
+          try {
+            active.stop();
+            return;
+          } catch {
+            /* fall through to immediate commit */
+          }
+        }
+        finishUtterance();
+      }, SILENCE_COMMIT_MS);
+    }
+
+    finish.current = () => {
+      if (closed || signal.aborted) return;
+      committing = true;
+      clearSilence();
+      if (active) {
+        try {
+          active.stop();
+          return;
+        } catch {
+          /* fall through */
+        }
+      }
+      finishUtterance();
+    };
+
     function begin() {
       if (signal.aborted || closed || document.hidden) return;
       const mic = new Voice();
       active = mic;
       mic.lang = locale;
+      mic.continuous = true;
       mic.interimResults = true;
-      let partialText = '';
+      currentFinal = '';
+      currentInterim = '';
       let silent = false;
-      const valid = () => active === mic && !closed && !signal.aborted &&
-        current.current.mode === mode && !document.hidden;
+      const valid = () =>
+        active === mic && !closed && !signal.aborted && current.current.mode === mode && !document.hidden;
 
       mic.onresult = (event) => {
         if (!valid()) return;
+        retries = 0;
         const results = Array.from(event.results);
-        const text = results.map(r => r[0]?.transcript?.trim()).filter(Boolean).join(' ');
-        if (!text) return;
-        if (results.some(r => r.isFinal === false)) {
-          partialText = text;
-          caption(text);
-        } else accept(text);
+        const finals: string[] = [];
+        const interims: string[] = [];
+        for (const r of results) {
+          const piece = r[0]?.transcript?.trim();
+          if (!piece) continue;
+          if (r.isFinal === false) interims.push(piece);
+          else finals.push(piece);
+        }
+        currentFinal = finals.join(' ');
+        currentInterim = interims.join(' ');
+        const combined = fullText();
+        caption(combined);
+        if (mode === 'dictate') updateDictation(combined);
+        if (!combined) return clearSilence();
+        if (!committing) scheduleCommit();
       };
       mic.onerror = ({ error }) => {
         if (!valid()) return;
-        // The browser dispatches end after error. Retry only once per session.
         if (error === 'no-speech') {
           silent = true;
           return;
         }
+        if (error === 'aborted') return;
+        clearSilence();
         if (error === 'not-allowed' || error === 'service-not-allowed')
           end('Allow microphone access to talk to Genie.');
         else if (error === 'audio-capture') end('Microphone unavailable');
-        else if (error === 'network') end('Speech recognition lost its connection. Check your network or type instead.');
-        else if (error === 'language-not-supported') end('Speech recognition is unavailable for this language. Choose another language or type instead.');
+        else if (error === 'network')
+          end('Speech recognition lost its connection. Check your network or type instead.');
+        else if (error === 'language-not-supported')
+          end('Speech recognition is unavailable for this language. Choose another language or type instead.');
         else end('Voice stopped. Check your microphone or type here.');
       };
       mic.onend = () => {
         if (!valid()) return;
         active = undefined;
-        if (partialText) {
-          // An interim result may still change. Never send it as an order or approval.
-          end();
-          stop();
-          current.current.draft(partialText);
-          current.current.fail('Speech ended early. Review the text before sending.');
+        if (currentInterim) hadUnfinalized = true;
+        const chunk = [currentFinal, currentInterim].filter(Boolean).join(' ').trim();
+        if (chunk) {
+          committed = [committed, chunk].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+          if (mode === 'dictate') updateDictation(committed);
+          caption(committed);
+        }
+        currentFinal = '';
+        currentInterim = '';
+
+        if (committing) {
+          finishUtterance();
           return;
         }
-        if (retries >= 2) {
+
+        // If the browser closed the session mid-sentence, keep listening seamlessly across pauses.
+        if (committed) {
+          if (silenceTimer === undefined) scheduleCommit();
+          listen(false);
+          retry = window.setTimeout(begin, 180);
+          return;
+        }
+
+        if (retries >= MAX_EMPTY_RETRIES) {
           end('No speech detected. Check the selected microphone and try again.');
           return;
         }
         retries++;
         listen(false);
         caption('');
-        retry = window.setTimeout(begin, (silent ? 300 : 500) * retries);
+        retry = window.setTimeout(begin, (silent ? 300 : 450) * retries);
       };
       try {
         mic.start();
         listen(true);
       } catch {
+        clearSilence();
         end('Microphone unavailable');
       }
     }
     begin();
     return () => {
       ctl.abort();
+      clearSilence();
       window.clearTimeout(retry);
+      finish.current = () => {};
       listen(false);
       active?.abort();
     };
-  }, [mode, paused, talking, muted, settings, lang, cloud, token, local, automatic]);
+  }, [mode, paused, talking, muted, settings, lang, cloud, token]);
 
   return {
     mode,
@@ -398,14 +566,17 @@ export function useConversation(
     choose,
     speed,
     rate,
+    ttsEngine,
+    chooseTtsEngine,
+    kokoroVoice,
+    chooseKokoroVoice,
+    kokoroReady,
+    ttsProgress,
+    warmKokoro,
+    kokoroSupported: KOKORO_SUPPORTED_LANGS.has(lang),
     cloud,
     enable,
     available,
-    local,
-    supported,
-    browserSpeech,
-    automatic,
-    detect,
     finish: () => finish.current(),
     transcribing,
   };

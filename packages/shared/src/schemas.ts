@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { ALLERGENS, CITIES, normalizeCity, DIETS, ORDER_STATUSES } from './constants.js';
+import { ALLERGENS, CITIES, normalizeCity, DIETS, ORDER_STATUSES, PAYMENT_METHODS } from './constants.js';
 
 export const DietEnum = z.enum(DIETS);
 export const OrderStatusEnum = z.enum(ORDER_STATUSES);
+export const PaymentMethodEnum = z.enum(PAYMENT_METHODS);
 
 const City = z.string().transform(normalizeCity).pipe(z.enum(CITIES));
 const Allergens = z.array(z.string().trim().toLowerCase().pipe(z.enum(ALLERGENS))).max(7);
@@ -146,6 +147,9 @@ export const PlaceOrderInputSchema = z.object({
     .optional()
     .default(false)
     .describe('Required true when order total exceeds ₹2000'),
+  payment_method: PaymentMethodEnum.optional()
+    .default('upi')
+    .describe('Selected payment method: upi, card, bank, or cod'),
 });
 
 export const TrackOrderInputSchema = z.object({

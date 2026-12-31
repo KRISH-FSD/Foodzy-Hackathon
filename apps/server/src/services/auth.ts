@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { SignJWT, jwtVerify } from 'jose';
 import { eq } from 'drizzle-orm';
@@ -17,7 +19,27 @@ import type { AppDatabase } from '../db/index.js';
 
 const scryptAsync = promisify(crypto.scrypt);
 
-const localSecret = crypto.randomBytes(48).toString('hex');
+function loadDevSecret(): string {
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'production') {
+    return crypto.randomBytes(48).toString('hex');
+  }
+  try {
+    const dir = path.resolve(process.cwd(), '.data');
+    const file = path.join(dir, '.jwt-secret');
+    if (fs.existsSync(file)) {
+      const stored = fs.readFileSync(file, 'utf8').trim();
+      if (stored.length >= 32) return stored;
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    const generated = crypto.randomBytes(48).toString('hex');
+    fs.writeFileSync(file, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(48).toString('hex');
+  }
+}
+
+const localSecret = loadDevSecret();
 function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET || localSecret;
   return new TextEncoder().encode(secret);

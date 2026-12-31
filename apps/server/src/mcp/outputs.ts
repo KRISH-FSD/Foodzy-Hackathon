@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DietEnum, OrderStatusEnum } from '@twiggy/shared';
+import { DietEnum, OrderStatusEnum, PaymentMethodEnum } from '@twiggy/shared';
 
 const str = z.string(),
   num = z.number(),
@@ -46,6 +46,7 @@ const line = z.object({ dish_id: str, dish_name: str, quantity: num, unit_price:
 const placed = {
   order_id: str,
   status: OrderStatusEnum,
+  payment_method: PaymentMethodEnum.optional(),
   restaurant_id: str,
   restaurant_name: str,
   total_amount: num,

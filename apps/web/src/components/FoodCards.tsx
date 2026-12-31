@@ -6,6 +6,7 @@ import './food-cards.css';
 type Card = {
   name: string;
   shop: string;
+  cuisine?: string;
   price: number;
   eta: number;
   rating: number;
@@ -27,6 +28,7 @@ export function FoodCards({
   const { t } = useLanguage();
   const cards = (annotation as { cards?: Card[] })?.cards;
   const [chosen, choose] = useState('');
+  const [replaceId, askReplace] = useState('');
   const [error, fail] = useState('');
   if (!cards?.length) return null;
   return (
@@ -42,7 +44,10 @@ export function FoodCards({
               </strong>
             </div>
             <h3>{t(card.name)}</h3>
-            <small>{card.shop}</small>
+            <small>
+              {card.shop}
+              {card.cuisine ? ` · ${t(card.cuisine)}` : ''}
+            </small>
             <div className="inline">
               <Clock size={15} />
               {card.eta}  {t("min · Spice")} {card.spice}/5
@@ -52,22 +57,34 @@ export function FoodCards({
                 ? t('Contains')+' ' + card.allergens.map(t).join(', ')
                 : t('No listed allergens')}
             </small>
+            {replaceId === card.args.dish_id && (
+              <small>{t('Replace the cart from another restaurant?')}</small>
+            )}
             <button
               className="primary"
               disabled={busy || !!chosen}
               onClick={async () => {
                 fail('');
                 try {
-                  await add(card.args);
+                  const args =
+                    replaceId === card.args.dish_id
+                      ? { ...card.args, replace_cart: true }
+                      : card.args;
+                  await add(args);
+                  askReplace('');
                   choose(card.args.dish_id);
                 } catch (e) {
-                  fail((e as Error).message);
+                  const msg = (e as Error).message;
+                  if (msg.includes('replace_cart')) askReplace(card.args.dish_id);
+                  else fail(msg);
                 }
               }}
             >
               {chosen === card.args.dish_id
                 ? t('Added')
-                : t('Add') + ' ' + card.args.quantity + ' · ₹' + card.price * card.args.quantity}
+                : replaceId === card.args.dish_id
+                  ? t('Replace & add') + ' · ₹' + card.price * card.args.quantity
+                  : t('Add') + ' ' + card.args.quantity + ' · ₹' + card.price * card.args.quantity}
             </button>
           </div>
         ))}

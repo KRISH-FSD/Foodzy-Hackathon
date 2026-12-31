@@ -2,6 +2,7 @@ apps/web/public/vision/
 apps/web/public/speech/assets/
 node_modules/
 .next/
+.next-dev/
 dist/
 .data/
 .env

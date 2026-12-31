@@ -14,6 +14,7 @@ import {
   type AddToCartInput,
   type GetMenuInput,
   type OrderStatus,
+  type PaymentMethod,
   type PlaceOrderInput,
   type SearchRestaurantsInput,
 } from '@twiggy/shared';
@@ -164,7 +165,13 @@ export async function searchRestaurants(db: AppDatabase, user: UserRow, input: S
       continue;
     }
 
-    safeDishes.sort((a, b) => b.rating - a.rating || a.price - b.price);
+    // Preserve exact matches before trimming each restaurant to four suggestions.
+    safeDishes.sort((a, b) =>
+      Number(b.name.toLowerCase() === queryLower) - Number(a.name.toLowerCase() === queryLower) ||
+      Number(b.name.toLowerCase().startsWith(queryLower + ' (')) -
+        Number(a.name.toLowerCase().startsWith(queryLower + ' (')) ||
+      b.rating - a.rating || a.price - b.price);
+
     const minPrep = Math.min(...safeDishes.map((d) => d.prepMinutes));
 
     results.push({
@@ -791,6 +798,7 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
     }
 
     const orderId = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const paymentMethod: PaymentMethod = input.payment_method ?? 'upi';
     const now = new Date();
 
     const [createdOrder] = await tx
@@ -801,6 +809,7 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
         restaurantId: rest.id,
         restaurantName: rest.name,
         status: 'PLACED',
+        paymentMethod,
         subtotal: conf.subtotal,
         deliveryFee: conf.deliveryFee,
         totalAmount: conf.totalAmount,
@@ -840,6 +849,7 @@ export async function placeOrder(db: AppDatabase, user: UserRow, input: PlaceOrd
     return {
       order_id: createdOrder.id,
       status: createdOrder.status as OrderStatus,
+      payment_method: createdOrder.paymentMethod as PaymentMethod,
       restaurant_id: createdOrder.restaurantId,
       restaurant_name: createdOrder.restaurantName,
       total_amount: createdOrder.totalAmount,
@@ -894,6 +904,7 @@ export async function trackOrder(db: AppDatabase, user: UserRow, orderId?: strin
     restaurant_id: orderRow.restaurantId,
     restaurant_name: orderRow.restaurantName,
     status: orderRow.status as OrderStatus,
+    payment_method: (orderRow.paymentMethod || 'upi') as PaymentMethod,
     subtotal: orderRow.subtotal,
     delivery_fee: orderRow.deliveryFee,
     total_amount: orderRow.totalAmount,

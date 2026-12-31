@@ -58,6 +58,9 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+export const PAYMENT_METHODS = ['upi', 'card', 'bank', 'cod'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 export const CANCELLABLE_STATUSES: ReadonlySet<OrderStatus> = new Set(['PLACED', 'ACCEPTED']);
 
 export const HIGH_VALUE_THRESHOLD_INR = 2000;

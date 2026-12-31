@@ -26,7 +26,7 @@ const vocabulary:Record<string,string>={
  'quick':'जल्दी|விரைவாக|சீக்கிரம்|seekiram',lunch:'दोपहर का खाना|மதிய உணவு',dinner:'रात का खाना|இரவு உணவு',breakfast:'नाश्ता|காலை உணவு',
  'one':'एक|ஒரு|ஒன்று|ஒண்ணு|oru|onnu|ondru|ek','two':'दो|இரண்டு|ரெண்டு|irandu|rendu|randu','three':'तीन|மூன்று|மூணு|moonu|moondru|teen',
  'four':'चार|நான்கு|naalu','five':'पाँच|पांच|ஐந்து|anju','eight':'आठ|எட்டு|ettu',
- 'minutes':'मिनट|मिनटों|நிமிடம்|நிமிடங்கள்|நிமிடத்தில்|நிமிடங்களுக்குள்|nimisham',
+ 'minutes':'मिनट|मिनटों|நிமிடம்|நிமிடங்கள்|நிமிடத்தில்|நிமிடங்களுக்குள்|nimisham|nimusham|nimishathula|nimishathukulla|minit',
  'peanut':'मूंगफली|मूँगफली|வேர்க்கடலை|நிலக்கடலை|verkadalai|verkadalaiyum|kadalai|moongfali|mungfali',
  dairy:'दूध|பால்|paal|doodh',gluten:'ग्लूटेन|குளூட்டன்',soy:'सोया|சோயா',shellfish:'शेलफिश|இறால்', 'tree nut':'मेवे|மரக்கொட்டைகள்',
  'without':'बिना|के बिना|இல்லாமல்|இல்லாம|illama|illaama|bina','nahi':'नहीं|नही|வேண்டாம்|வேணாம்|vendam|vendaam|venam|mat daalna',
@@ -61,7 +61,8 @@ export function normalizeRequest(input:string,words:Lexicon){
  if(text===clean(words['No thanks']||'No thanks'))return 'no';
  text=text.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯٠-٩۰-۹]/g,c=>String((c.charCodeAt(0)&15)-(c.charCodeAt(0)>=0x966?6:0)));
  const {re,terms}=table(words);
- text=text.replace(/(\d+)\s*(?:रुपये|रुपए|रुपयों|ரூபாய்க்குள்|ரூபாய்|ரூபா|rupees?|rs\.?|rooba|rupaye|rubai|ke andar|के अंदर|kulla|க்குள்)/gu,'₹$1 ')
+ text=text.replace(/\b(dosa|idli|biryani|paneer|chicken|paratha|noodles|manchurian|upma|vada|samosa|chaat)(order|venum|vendum|pannu|panu)\b/gi,'$1 $2')
+ .replace(/(\d+)\s*(?:रुपये|रुपए|रुपयों|ரூபாய்க்குள்|ரூபாய்|ரூபா|rupees?|rs\.?|rooba|rupaye|rubai|ke andar|के अंदर|kulla|க்குள்)/gu,'₹$1 ')
  .replace(/(?:रु\.?|ரூ\.?)\s*(\d+)/gu,'₹$1')
  .replace(/\bdo (?=(?:masala |mysore )?(?:dosa|idli|paneer|biryani|samosa|roll|pizza))/g,'two ')
  .replace(re,(s)=>' '+terms.get(s)+' ').replace(/\s+/g,' ').trim()

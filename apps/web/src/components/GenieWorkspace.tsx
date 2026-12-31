@@ -19,26 +19,36 @@ import {
   History,
   Leaf,
   MapPin,
+  MessageSquare,
   Mic,
   ShoppingBag,
   Shield,
   Sparkle,
   SquarePen,
   User,
+  UtensilsCrossed,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { request, tool } from '@/lib/client';
+import { KOKORO_VOICES } from '@/lib/kokoroSpeech';
+import type { PaymentMethod } from '@twiggy/shared';
 import type { CartState, OrderDetail, UserProfile } from '@/lib/types';
 import { AuthProfileModal, Dialog } from './AuthProfileModal';
-import { CartAndOrderPanel, FoodMenu, Tracker } from './CartAndOrderPanel';
-import { ToolCallTrace } from './ToolCallTrace';
+import { Onboarding } from './Onboarding';
+import { CartAndOrderPanel, FoodMenu, MenuBrowser, Tracker } from './CartAndOrderPanel';
+import { ToolTraceGroup, type ToolInvocationPart } from './ToolCallTrace';
+import { OrderPreviewCard } from './OrderPreviewCard';
+import { ModernSelect } from './Select';
 
 type Session = { token: string; user: UserProfile };
 const key = 'twiggy_token';
+const guestSetup = 'twiggy_guest_setup';
 const terminal = ['DELIVERED', 'CANCELLED'];
 
-async function restore(signal: AbortSignal) {
+async function restore(signal: AbortSignal): Promise<Session | null> {
+  const token = localStorage.getItem(key);
+  if (!token) return null;
   // Next may start before the API finishes seeding. Retry only a read,
   // never guest creation, cart edits or checkout.
   for (const delay of [0, 500, 1000, 2000, 4000, 6000, 8000]) {
@@ -52,28 +62,20 @@ async function restore(signal: AbortSignal) {
     if (delay === 8000) throw Error('API unavailable');
   }
   signal.throwIfAborted();
-  const token = localStorage.getItem(key);
-  if (token) {
-    const res = await fetch('/api/auth/me', {
-      headers: { Authorization: 'Bearer ' + token },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    });
-    if (res.ok) return { token, user: (await res.json()).user };
-    if (res.status !== 401) throw Error('Session unavailable');
-  }
-  const guest = await request('eval/token', undefined, {
-    city: 'Bengaluru',
-    diet: 'veg',
-    allergens: ['peanut'],
+  const res = await fetch('/api/auth/me', {
+    headers: { Authorization: 'Bearer ' + token },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   });
-  signal.throwIfAborted();
-  localStorage.setItem(key, guest.token);
-  return guest;
+  if (res.ok) return { token, user: (await res.json()).user };
+  if (res.status !== 401) throw Error('Session unavailable');
+  if (localStorage.getItem(key) === token) localStorage.removeItem(key);
+  return null;
 }
 
 export function GenieWorkspace() {
   const { t } = useLanguage();
-  const [session, set] = useState<Session>();
+  const [session, set] = useState<Session | null>();
+  const [review, setReview] = useState(false);
   const [error, fail] = useState(false);
   const [version, reset] = useState(0);
   useEffect(() => {
@@ -85,7 +87,10 @@ export function GenieWorkspace() {
       fail(false);
       restore(signal)
         .then((s) => {
-          if (!signal.aborted) set(s);
+          if (signal.aborted) return;
+          // Guests from the old automatic setup must review their defaults once.
+          setReview(!!s && !s.user.email && localStorage.getItem(guestSetup) !== s.user.id);
+          set(s);
         })
         .catch(() => {
           if (!signal.aborted) fail(true);
@@ -93,7 +98,7 @@ export function GenieWorkspace() {
     };
     const timer = setTimeout(sync, 0);
     function changed(e: StorageEvent) {
-      if (e.key === key) {
+      if (e.key === key || e.key === null || e.key === guestSetup) {
         set(undefined);
         sync();
       }
@@ -104,7 +109,22 @@ export function GenieWorkspace() {
       clearTimeout(timer);
       window.removeEventListener('storage', changed);
     };
-  }, [version]);
+  }, []);
+  function save(token: string, user: UserProfile) {
+    if (!user.email) localStorage.setItem(guestSetup, user.id);
+    localStorage.setItem(key, token);
+    setReview(false);
+    set({ token, user });
+    reset((v) => v + 1);
+  }
+  function logout() {
+    localStorage.removeItem(key);
+    localStorage.removeItem(guestSetup);
+    setReview(false);
+    set(null);
+  }
+  if (session === null || (session && review))
+    return <Onboarding save={save} previous={session ?? undefined} />;
   if (!session)
     return (
       <main className="grid h-dvh place-content-center justify-items-center gap-4">
@@ -124,16 +144,8 @@ export function GenieWorkspace() {
     <Workspace
       key={session.user.id + '-' + version}
       {...session}
-      save={(token, user) => {
-        localStorage.setItem(key, token);
-        set({ token, user });
-        reset((v) => v + 1);
-      }}
-      logout={() => {
-        localStorage.removeItem(key);
-        set(undefined);
-        reset((v) => v + 1);
-      }}
+      save={save}
+      logout={logout}
     />
   );
 }
@@ -146,6 +158,7 @@ function Workspace({
 }: Session & { save: (token: string, user: UserProfile) => void; logout: () => void }) {
   const { t,lang } = useLanguage();
   const [modal, show] = useState<'profile' | 'menu' | 'orders' | 'photo'>();
+  const [tab, setTab] = useState<'chat' | 'menu'>('chat');
   const [drawer, toggle] = useState(false);
   const [cuisine, filter] = useState('');
   const [cart, setCart] = useState<CartState | null>(null);
@@ -154,25 +167,62 @@ function Workspace({
   const [problem, fail] = useState('');
   const [speaking, speak] = useState(false);
   const [invalid, invalidate] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | ''>('');
+  const paymentMethodRef = useRef<PaymentMethod | ''>('');
+  paymentMethodRef.current = paymentMethod;
   const end = useRef<HTMLDivElement>(null);
   const [mappedId, mapOrder] = useState<string>();
   const mapped = history.find((o) => o.order_id === mappedId);
   const active = history.find((o) => !terminal.includes(o.status)) || history[0];
   const usual = history.find((o) => o.status !== 'CANCELLED');
   const count = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
-  const refresh = useCallback(async () => {
+  const isAuthError = useCallback((err: unknown) => {
+    const e = err as { status?: number; code?: string; message?: string } | null;
+    return (
+      e?.status === 401 ||
+      e?.code === 'UNAUTHORIZED' ||
+      /Session expired|Sign in to continue|Bearer <token>/i.test(e?.message || '')
+    );
+  }, []);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refresh = useCallback(async (isRetry = false) => {
+    if (retryTimer.current) {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    }
     try {
       const [basket, data] = await Promise.all([tool(token, 'view_cart'), request('orders', token)]);
       setCart(basket);
+      if (!basket.items.length) setPaymentMethod('');
       orders(data.orders);
+      fail((prev) =>
+        /Ordering service unavailable|Could not reach the ordering service/i.test(prev) ? '' : prev,
+      );
     } catch (e) {
+      if (isAuthError(e)) {
+        logout();
+        return;
+      }
+      const status = (e as { status?: number } | null)?.status ?? 0;
+      if (!isRetry && (status === 0 || status >= 500)) {
+        retryTimer.current = setTimeout(() => {
+          void refresh(true);
+        }, 1200);
+        return;
+      }
       fail((e as Error).message);
     }
-  }, [token]);
+  }, [token, isAuthError, logout]);
   useEffect(() => {
+    const onFocus = () => {
+      void refresh();
+    };
     void refresh();
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
   }, [refresh]);
   const liveId = active && !terminal.includes(active.status) ? active.order_id : undefined;
   useEffect(() => {
@@ -235,6 +285,7 @@ function Workspace({
     headers: { Authorization: 'Bearer ' + token },
     experimental_prepareRequestBody: ({ messages }) => ({
       language: lang,
+      payment_method: paymentMethodRef.current || undefined,
       messages: messages.slice(-2).map(({ role, content, annotations }) => ({
         role,
         content,
@@ -246,8 +297,12 @@ function Workspace({
       replyRef.current(msg.content, speaking);
       await refresh();
     },
-    onError: () => {
+    onError: (err) => {
       voice.stop();
+      if (isAuthError(err)) {
+        logout();
+        return;
+      }
       void refresh();
     },
   });
@@ -255,13 +310,16 @@ function Workspace({
   const last = messages.at(-1);
   const ticket =
     last?.role === 'assistant' && !invalid && !busy
-      ? (last.annotations?.at(-1) as { state?: { second?: boolean; total_amount: number } } | undefined)
+      ? (last.annotations?.at(-1) as
+          | { state?: { second?: boolean; total_amount: number; payment_method?: PaymentMethod } }
+          | undefined)
       : undefined;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [messages, active?.status, busy]);
   function send(content: string) {
     if (busy || !content.trim()) return;
+    setTab('chat');
     setInput('');
     fail('');
     toggle(false);
@@ -269,8 +327,11 @@ function Workspace({
     void append({ role: 'user', content: content.trim() });
   }
   function menu(value = '') {
+    voice.stop();
+    toggle(false);
+    show(undefined);
     filter(value);
-    show('menu');
+    setTab('menu');
   }
   async function change(args: Record<string, unknown>) {
     wait(true);
@@ -278,6 +339,12 @@ function Workspace({
     try {
       setCart(await tool(token, 'add_to_cart', args));
       invalidate(true);
+    } catch (e) {
+      if (isAuthError(e)) {
+        logout();
+        return;
+      }
+      throw e;
     } finally {
       wait(false);
     }
@@ -285,18 +352,24 @@ function Workspace({
   async function cancel() {
     if (!active || busy) return;
     wait(true);
+    let signedOut = false;
     try {
       await tool(token, 'cancel_order', { order_id: active.order_id });
     } catch (e) {
+      if (isAuthError(e)) {
+        signedOut = true;
+        logout();
+        return;
+      }
       fail((e as Error).message);
     } finally {
-      await refresh();
+      if (!signedOut) await refresh();
       wait(false);
     }
   }
   const voice = useConversation(
     fail,
-    (text) => setInput((previous) => [previous.trim(), text].filter(Boolean).join(' ')),
+    (text) => setInput(text ? [input.trimEnd(), text].filter(Boolean).join(' ') : input),
     (text) => {
       if (ticket?.state && approves(text)) {
         voice.stop();
@@ -362,9 +435,12 @@ function Workspace({
           <button
             className="inline"
             onClick={() => {
-              if (!window.speechSynthesis) return fail('Voice replies are unavailable in this browser.');
+              if (!window.speechSynthesis && !voice.kokoroSupported)
+                return fail('Voice replies are unavailable in this browser.');
+              const next = !speaking;
               voice.stop();
-              speak(!speaking);
+              speak(next);
+              if (next) voice.warmKokoro();
             }}
           >
             {speaking ? <Volume2 /> : <VolumeX />}{t("Voice")} {t(speaking ? 'on' : 'off')}
@@ -374,6 +450,7 @@ function Workspace({
             title={t("New chat")}
             onClick={() => {
               voice.stop();
+              setTab('chat');
               setMessages([]);
               fail('');
               setInput('');
@@ -382,11 +459,46 @@ function Workspace({
           >
             <SquarePen />
           </button>
-          <button className="mobile edit ml-auto" onClick={() => menu()}>
-            {t("Menu")} </button>
+          <div className="workspace-tabs" role="tablist" aria-label={t('Workspace view')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'chat'}
+              className={'workspace-tab' + (tab === 'chat' ? ' active' : '')}
+              onClick={() => setTab('chat')}
+            >
+              <MessageSquare size={15} />
+              <span>{t('Chat')}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'menu'}
+              className={'workspace-tab' + (tab === 'menu' ? ' active' : '')}
+              onClick={() => {
+                voice.stop();
+                setTab('menu');
+              }}
+            >
+              <UtensilsCrossed size={15} />
+              <span>{t('Menu')}</span>
+            </button>
+          </div>
         </div>
-        <section className="conversation">
-          {!messages.length ? (
+        <section className={tab === 'menu' ? 'conversation menu-view' : 'conversation'}>
+          {tab === 'menu' ? (
+            <MenuBrowser
+              inline
+              token={token}
+              cuisine={cuisine}
+              onCuisineChange={filter}
+              cartItems={cart?.items}
+              busy={busy}
+              add={async (dish_id, replace_cart) => {
+                await change({ dish_id, replace_cart });
+              }}
+            />
+          ) : !messages.length ? (
             <div className="welcome">
               <GenieFace state={face} hero />
               <h1>
@@ -394,8 +506,16 @@ function Workspace({
               </h1>
               <p>{t("Tell me what sounds good, or pick a favourite below.")}</p>
               <div className="cuisines">
-                {['Biryani', 'South Indian', 'Chinese', 'Desserts'].map((c) => (
+                {(
+                  [
+                    ['Biryani', '/cuisines/biryani.webp'],
+                    ['South Indian', '/cuisines/south-indian.webp'],
+                    ['Chinese', '/cuisines/chinese.webp'],
+                    ['Desserts', '/cuisines/desserts.webp'],
+                  ] as const
+                ).map(([c, src]) => (
                   <button key={c} onClick={() => menu(c)}>
+                    <img src={src} alt="" aria-hidden="true" loading="eager" decoding="async" />
                     <span>
                       {t(c)}
                       <ArrowUpRight />
@@ -404,7 +524,7 @@ function Workspace({
                 ))}
               </div>
               <div className="quick">
-                <button onClick={() => send('Suggest lunch under ₹500')}>
+                <button onClick={() => send('Suggest ' + meal + ' under ₹' + user.default_budget)}>
                   <Sparkle size={16} />
                   {t("Show picks")} </button>
                 <button onClick={() => send('A ' + meal + ' under ₹300')}>
@@ -426,47 +546,77 @@ function Workspace({
             </div>
           ) : (
             <div className="messages">
-              {messages.map((m) => (
-                <article className={m.role} key={m.id}>
-                  {m.role === 'assistant' && (
-                    <b className="inline">
-                      <Sparkle color="#fc7019" size={18} />
-                      Genie
-                    </b>
-                  )}
-                  {m.parts?.map((part, i) =>
-                    part.type === 'tool-invocation' ? (
-                      <ToolCallTrace key={i} invocation={part.toolInvocation} />
-                    ) : null,
-                  )}
-                  <p>
-                    {m.content.endsWith('Which dish would you like?') &&
-                    (m.annotations?.at(-1) as { cards?: unknown })?.cards
-                      ? 'Which dish would you like?'
-                      : m.content}
-                  </p>
-                  {m.role === 'assistant' && (
-                    <FoodCards
-                      annotation={m.annotations?.at(-1)}
-                      busy={busy || m.id !== last?.id}
-                      add={async (args) => {
-                        await change(args);
-                        send('Preview order');
-                      }}
-                    />
-                  )}
-                </article>
-              ))}
-              {ticket?.state && (
-                <div className="flex gap-2">
-                  <button className="primary" onClick={() => send('yes')}>
-                    {t(ticket.state.second ? 'Confirm again' : 'Confirm order')} · ₹
-                    {ticket.state.total_amount}
-                  </button>
-                  <button className="outline" onClick={() => send('no')}>
-                    {t("No thanks")} </button>
-                </div>
-              )}
+              {messages.map((m) => {
+                const toolInvocations =
+                  m.parts
+                    ?.filter((part) => part.type === 'tool-invocation')
+                    .map((part) => part.toolInvocation as ToolInvocationPart) ?? [];
+                const previewPart = [...toolInvocations]
+                  .reverse()
+                  .find((inv) => inv.toolName === 'preview_order' && inv.state === 'result');
+                const previewResult =
+                  previewPart?.result &&
+                  typeof previewPart.result === 'object' &&
+                  !('error' in (previewPart.result as Record<string, unknown>))
+                    ? (previewPart.result as Partial<CartState>)
+                    : null;
+                const activeTicket = m.id === last?.id ? ticket?.state : undefined;
+                const showPreviewCard = Boolean(
+                  m.role === 'assistant' && (previewResult || activeTicket?.second),
+                );
+                const textContent =
+                  m.content.endsWith('Which dish would you like?') &&
+                  (m.annotations?.at(-1) as { cards?: unknown })?.cards
+                    ? 'Which dish would you like?'
+                    : m.content;
+
+                return (
+                  <article
+                    className={m.role + (showPreviewCard ? ' has-preview' : '')}
+                    key={m.id}
+                  >
+                    {m.role === 'assistant' && (
+                      <b className="inline">
+                        <Sparkle color="#fc7019" size={18} />
+                        Genie
+                      </b>
+                    )}
+                    {toolInvocations.length > 0 && <ToolTraceGroup invocations={toolInvocations} />}
+                    {showPreviewCard ? (
+                      <OrderPreviewCard
+                        preview={previewResult}
+                        address={user.address}
+                        ticket={activeTicket}
+                        busy={busy}
+                        paymentMethod={paymentMethod}
+                        onSelectPayment={(method) => {
+                          paymentMethodRef.current = method;
+                          setPaymentMethod(method);
+                        }}
+                        onConfirm={() => send('yes')}
+                        onCancel={() => {
+                          paymentMethodRef.current = '';
+                          setPaymentMethod('');
+                          send('no');
+                        }}
+                        onCompare={(dishName) => send('Show options for ' + dishName)}
+                      />
+                    ) : (
+                      <p>{textContent}</p>
+                    )}
+                    {m.role === 'assistant' && (
+                      <FoodCards
+                        annotation={m.annotations?.at(-1)}
+                        busy={busy || m.id !== last?.id}
+                        add={async (args) => {
+                          await change(args);
+                          send('Preview order');
+                        }}
+                      />
+                    )}
+                  </article>
+                );
+              })}
               {status === 'submitted' && <p role="status">{t("Checking your request…")}</p>}
               {tracker}
               <div ref={end} />
@@ -475,7 +625,28 @@ function Workspace({
         </section>
         <footer>
           {(error || problem) && <p role="alert">{t(problem || error?.message || '')}</p>}
-          {voice.mode === 'live' ? (
+          {tab === 'menu' ? (
+            <div className="menu-footer-bar">
+              <button type="button" className="outline inline" onClick={() => setTab('chat')}>
+                <MessageSquare size={15} />
+                {t('Back to chat')}
+              </button>
+              {count > 0 && (
+                <button
+                  type="button"
+                  className="primary inline"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.innerWidth <= 820) toggle(true);
+                    else send('Preview order');
+                  }}
+                >
+                  <ShoppingBag size={15} />
+                  {t('Preview order')} ({count}) · ₹{cart?.total_amount ?? 0}
+                </button>
+              )}
+            </div>
+          ) : voice.mode === 'live' ? (
             <VoiceRoom
               voice={voice}
               name={user.email ? user.name.split(' ')[0] : ''}
@@ -515,14 +686,38 @@ function Workspace({
                   <Mic size={15} />
                   {t('Live voice')}
                 </button>
-                {voice.supported && voice.mode === 'off' && (
-                  <select className="speech-engine" aria-label={t('Speech recognition')}
-                    value={voice.local ? 'local' : 'browser'}
-                    onChange={e => { fail(''); voice.browserSpeech(e.target.value === 'browser'); }}>
-                    <option value="local">Whisper</option>
-                    <option value="browser">{t('Browser speech')}</option>
-                  </select>
-                )}
+                <div className="speech-engine-group">
+                  {speaking && voice.kokoroSupported && (
+                    <ModernSelect
+                      variant="pill"
+                      inline
+                      align="end"
+                      placement="up"
+                      ariaLabel={t('Speaking voice')}
+                      value={voice.ttsEngine === 'browser' ? 'browser' : voice.kokoroVoice}
+                      options={[
+                        ...KOKORO_VOICES.map((v) => {
+                          const [short, trait] = v.label.split(' · ');
+                          return { value: v.id, label: `${short} (AI)`, hint: trait };
+                        }),
+                        { value: 'browser', label: t('Browser voice') },
+                      ]}
+                      onChange={(val) => {
+                        if (val === 'browser') {
+                          voice.chooseTtsEngine('browser');
+                        } else {
+                          voice.chooseTtsEngine('kokoro');
+                          voice.chooseKokoroVoice(val);
+                        }
+                      }}
+                    />
+                  )}
+                  {speaking && voice.ttsEngine === 'kokoro' && voice.kokoroSupported && voice.ttsProgress !== null && !voice.kokoroReady && (
+                    <span className="text-xs text-stone-500">
+                      {t('AI voice')} {voice.ttsProgress}%
+                    </span>
+                  )}
+                </div>
                 {talking && (
                   <button className="edit" onClick={voice.stop}>
                     {t('Stop audio')}{' '}
@@ -532,7 +727,7 @@ function Workspace({
               {voice.mode === 'dictate' && (
                 <div className="voice-dictate-pill" role="status">
                   <span className="voice-dictate-dot" aria-hidden="true" />
-                  <span>{voice.partial ? t(voice.partial) : t(voice.transcribing ? 'Thinking…' : 'Listening…')}</span>
+                  <span>{voice.partial || t(voice.transcribing ? 'Thinking…' : 'Listening…')}</span>
                   <button className="edit ml-auto" type="button" onClick={voice.stop}>
                     {t('Stop')}
                   </button>

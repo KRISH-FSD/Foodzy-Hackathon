@@ -8,6 +8,7 @@ await mkdir(root, { recursive: true });
 for (const file of ['transformers.min.js','ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm']) {
   await copyFile('node_modules/@huggingface/transformers/dist/' + file, root + file);
 }
+await copyFile('node_modules/kokoro-js/dist/kokoro.web.js', root + 'kokoro.web.js');
 await copyFile('node_modules/@ricky0123/vad-web/dist/silero_vad_v5.onnx', root + 'vad.onnx');
 async function fetchModel(repo, revision, cache, files) {
   const dest = root + repo + '/';

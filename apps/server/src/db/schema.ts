@@ -111,6 +111,7 @@ export const orders = pgTable('orders', {
     .references(() => restaurants.id),
   restaurantName: text('restaurant_name').notNull(),
   status: text('status').notNull().default('PLACED'),
+  paymentMethod: text('payment_method').notNull().default('upi'),
   subtotal: integer('subtotal').notNull(),
   deliveryFee: integer('delivery_fee').notNull(),
   totalAmount: integer('total_amount').notNull(),

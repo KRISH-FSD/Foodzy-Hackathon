@@ -12,6 +12,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { LanguagePicker, useLanguage } from './Language';
+import { KOKORO_VOICES } from '@/lib/kokoroSpeech';
+import { ModernSelect } from './Select';
 import type { useConversation } from './useConversation';
 import './voice-room.css';
 
@@ -104,45 +106,58 @@ export function VoiceRoom({
       {v.settings && (
         <div className="voice-settings-popover" role="region" aria-label={t('Voice settings')}>
           <h3>{t('Voice settings')}</h3>
-          {v.supported && !v.cloud && (
-            <>
-              <label>
-                {t('Speech recognition')}
-                <select value={v.local ? 'local' : 'browser'}
-                  onChange={e => v.browserSpeech(e.target.value === 'browser')}>
-                  <option value="local">Whisper · {t('On device')}</option>
-                  <option value="browser">{t('Browser speech')}</option>
-                </select>
-              </label>
-              {v.local && (
-                <label>
-                  <span>
-                    <input type="checkbox" checked={v.automatic} onChange={e => v.detect(e.target.checked)} />
-                    {' '}{t('Auto-detect English, Tamil or Hindi')}
-                  </span>
-                </label>
-              )}
-            </>
-          )}
-          <label>
-            {t('Language')}
+          <div>
+            <span className="voice-field-label">{t('Language')}</span>
             <LanguagePicker />
-          </label>
-          <label>
-            {t('Choose a voice')}
-            <select
-              value={v.voice}
-              disabled={v.cloud}
-              onChange={(e) => v.choose(e.target.value)}
-            >
-              <option value="">{t('Automatic')}</option>
-              {v.voices.map((x, i) => (
-                <option key={i} value={x.voiceURI}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          </div>
+          {!v.cloud && v.kokoroSupported && (
+            <div>
+              <span className="voice-field-label">{t('Speaking voice')}</span>
+              <ModernSelect
+                variant="field"
+                ariaLabel={t('Speaking voice')}
+                value={v.ttsEngine}
+                options={[
+                  { value: 'kokoro', label: `Human AI · Kokoro (${t('Free')})` },
+                  { value: 'browser', label: t('Browser voice') },
+                ]}
+                onChange={(val) => v.chooseTtsEngine(val as 'kokoro' | 'browser')}
+              />
+              {v.ttsEngine === 'kokoro' && v.ttsProgress !== null && !v.kokoroReady && (
+                <small>{t('Loading Human AI voice')} · {v.ttsProgress}%</small>
+              )}
+            </div>
+          )}
+          {!v.cloud && v.ttsEngine === 'kokoro' && v.kokoroSupported ? (
+            <div>
+              <span className="voice-field-label">{t('Choose a voice')}</span>
+              <ModernSelect
+                variant="field"
+                ariaLabel={t('Choose a voice')}
+                value={v.kokoroVoice}
+                options={KOKORO_VOICES.map((x) => {
+                  const [name, trait] = x.label.split(' · ');
+                  return { value: x.id, label: name, hint: trait };
+                })}
+                onChange={(val) => v.chooseKokoroVoice(val)}
+              />
+            </div>
+          ) : (
+            <div>
+              <span className="voice-field-label">{t('Choose a voice')}</span>
+              <ModernSelect
+                variant="field"
+                ariaLabel={t('Choose a voice')}
+                value={v.voice}
+                disabled={v.cloud}
+                options={[
+                  { value: '', label: t('Automatic') },
+                  ...v.voices.map((x) => ({ value: x.voiceURI, label: x.name, hint: x.lang })),
+                ]}
+                onChange={(val) => v.choose(val)}
+              />
+            </div>
+          )}
           <label>
             {t('Speed')} · {v.speed.toFixed(1)}×
             <input
@@ -176,7 +191,7 @@ export function VoiceRoom({
               onClick={() =>
                 v.talking
                   ? v.interrupt()
-                  : v.reply(t('I can help you find your next meal.'), true)
+                  : v.reply(t('I can help you find your next meal.'), true, true)
               }
             >
               <Volume2 size={16} />
@@ -243,7 +258,7 @@ export function VoiceRoom({
             </span>
           </div>
           <div className="voice-dock-caption" dir="auto">
-            {v.local && !v.cloud && !v.partial && !typing ? 'Whisper · ' : ''}{caption}
+            {caption}
           </div>
         </div>
 

@@ -6,6 +6,7 @@ import { ALLERGENS, CITIES, getCityCentroid } from '@twiggy/shared';
 import { X, Copy } from 'lucide-react';
 import { diets, request } from '@/lib/client';
 import type { UserProfile } from '@/lib/types';
+import { ModernSelect } from './Select';
 
 export function Dialog({
   title,
@@ -137,20 +138,19 @@ export function AuthProfileModal({
                   onChange={(e) => set({ ...data, name: e.target.value })}
                 />
               </label>
-              <label>
-                {t("City")} <select
+              <div>
+                <label htmlFor="profile-city">{t('City')}</label>
+                <ModernSelect
+                  id="profile-city"
+                  variant="field"
                   value={data.city}
-                  onChange={(e) => {
-                    const city = e.target.value,
-                      { defaultAddress, lat, lng } = getCityCentroid(city);
+                  options={CITIES.map((c) => ({ value: c, label: c }))}
+                  onChange={(city) => {
+                    const { defaultAddress, lat, lng } = getCityCentroid(city);
                     set({ ...data, city, address: defaultAddress, lat, lng });
                   }}
-                >
-                  {CITIES.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
+                />
+              </div>
             </div>
             <label>
               {t("Delivery address")} <input
@@ -178,18 +178,19 @@ export function AuthProfileModal({
               ))}
             </div>
             <div className="pair">
-              <label>
-                {t("Diet")} <select
+              <div>
+                <label htmlFor="profile-diet">{t('Diet')}</label>
+                <ModernSelect
+                  id="profile-diet"
+                  variant="field"
                   value={data.diet}
-                  onChange={(e) => set({ ...data, diet: e.target.value as UserProfile['diet'] })}
-                >
-                  {Object.entries(diets).map(([v, label]) => (
-                    <option value={v} key={v}>
-                      {t(label)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={Object.entries(diets).map(([v, label]) => ({
+                    value: v,
+                    label: t(label),
+                  }))}
+                  onChange={(v) => set({ ...data, diet: v as UserProfile['diet'] })}
+                />
+              </div>
               <label>
                 {t("Budget (₹)")} <input
                   type="number"

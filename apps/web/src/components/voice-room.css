@@ -227,8 +227,6 @@
   right:0;
   bottom:calc(100% + 10px);
   width:min(360px, 100%);
-  max-height:min(62dvh, 420px);
-  overflow-y:auto;
   border-radius:18px;
   border:1px solid #e5dcd6;
   background:white;
@@ -246,12 +244,16 @@
   font-weight:850;
   margin:0;
 }
-.voice-settings-popover label{
+.voice-settings-popover label,
+.voice-field-label{
   display:grid;
   gap:4px;
   font-size:13px;
   font-weight:700;
   color:var(--ink);
+}
+.voice-field-label{
+  margin-bottom:4px;
 }
 .voice-settings-popover select{
   border:1px solid #d6d3d1;
@@ -313,6 +315,13 @@
   from{transform:rotate(0deg)}
   to{transform:rotate(360deg)}
 }
+.speech-engine-group {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .speech-engine {
   margin-inline-start: auto;
   color: #853506;
@@ -324,6 +333,9 @@
   padding: 5px 7px;
   max-width: 145px;
   cursor: pointer;
+}
+.speech-engine + .speech-engine {
+  margin-inline-start: 0;
 }
 .voice-dictate-pill span:nth-child(2) {
   overflow-wrap: anywhere;
